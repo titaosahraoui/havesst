@@ -9,6 +9,8 @@ const schema = z.object({
   // Without a verified domain Resend only delivers to your own account address,
   // which is enough for admin order alerts on the free plan.
   EMAIL_FROM: z.string().min(1).default("HOVEST Orders <onboarding@resend.dev>"),
+  // Automated tests set this so they never call Resend.
+  EMAIL_DRY_RUN: z.stringbool().default(false),
 });
 
 let cached: z.infer<typeof schema> | undefined;

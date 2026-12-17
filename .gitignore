@@ -46,3 +46,9 @@ supabase/.temp/
 
 # Local links the skills installer creates for Claude Code (absolute paths)
 .claude/skills/
+
+# End-to-end tests (Playwright)
+.next-e2e/
+/test-results/
+/playwright-report/
+/blob-report/

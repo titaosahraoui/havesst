@@ -37,6 +37,11 @@ export async function sendOrderNotification(orderId: string, attempt = "initial"
 
   const items = (order as typeof order & { order_items: { product_name: string; variant_label: string | null; quantity: number; line_total_cents: number }[] }).order_items;
 
+  if (env.EMAIL_DRY_RUN) {
+    console.info(`[email dry run] new order ${order.reference} -> notification skipped`);
+    return { ok: true };
+  }
+
   const resend = new Resend(env.RESEND_API_KEY);
   const { error: sendError } = await resend.emails.send(
     {

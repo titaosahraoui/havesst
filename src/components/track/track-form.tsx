@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useSearchParams } from "next/navigation";
 import { Check, Package, PackageX } from "lucide-react";
 import { trackOrder, type TrackedOrder } from "@/actions/track-order";
 import { Button } from "@/components/ui/button";
@@ -25,8 +26,11 @@ const CLOSED: Partial<Record<OrderStatus, { label: string; hint: string }>> = {
 
 const dateFmt = new Intl.DateTimeFormat("fr-DZ", { dateStyle: "long", timeZone: "Africa/Algiers" });
 
-export function TrackForm({ defaultReference = "" }: { defaultReference?: string }) {
-  const [reference, setReference] = useState(defaultReference);
+// Reads ?ref= in the browser, so the number is filled in after client-side
+// navigation too (the page shell itself is prerendered). Render inside <Suspense>.
+export function TrackForm() {
+  const searchParams = useSearchParams();
+  const [reference, setReference] = useState(() => (searchParams.get("ref") ?? "").slice(0, 12));
   const [phone, setPhone] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [order, setOrder] = useState<TrackedOrder | null>(null);

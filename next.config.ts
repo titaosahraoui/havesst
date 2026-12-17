@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // End-to-end tests build into .next-e2e so they never overwrite your normal build.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   cacheComponents: true,
   images: {
     // Product photos uploaded from the admin live in Supabase Storage.

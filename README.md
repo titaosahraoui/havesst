@@ -29,6 +29,20 @@ Full step-by-step guide: [docs/SETUP_SUPABASE.md](docs/SETUP_SUPABASE.md).
 | `pnpm build` | production build |
 | `pnpm lint` / `pnpm typecheck` | checks |
 | `pnpm email` | preview email templates on :3001 |
+| `pnpm test:e2e` | end-to-end tests (needs Docker running), see below |
+
+## End-to-end tests
+
+`pnpm test:e2e` starts a throwaway Supabase in Docker, rebuilds it from
+`supabase/migrations` + `seed.sql`, builds the shop against it into `.next-e2e`, and runs
+the Playwright tests in `e2e/` (checkout, tracking, blocked numbers, admin flow, staff
+permissions, sitemap). It never touches the real database: the run refuses any
+non-local Supabase address, and emails are skipped (`EMAIL_DRY_RUN`).
+
+- `pnpm test:e2e --skip-build` reuses the last test build.
+- `npx supabase stop` shuts the local database down afterwards.
+- GitHub Actions runs the same thing on every push to `main` and on pull requests
+  (`.github/workflows/e2e.yml`). No secrets needed.
 
 ## Deployment (Vercel)
 

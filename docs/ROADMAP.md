@@ -61,11 +61,16 @@ nothing and stock is tied up.
   sitemap and preview link points at localhost. Then submit the sitemap in Google
   Search Console.
 
-## Phase 5: Automated checkout test
+## Phase 5: Automated checkout test ✅
 
-- Playwright test: add to bag → checkout → order appears in admin → cancel restores stock.
-- Runs on every push (GitHub Actions) against a **separate test database**
-  (local Supabase in Docker, or a second free Supabase project), never the live shop.
+- Playwright tests (`e2e/`, 9 tests): pages and titles load; COD checkout → success →
+  tracking; wrong phone finds nothing; blocked number is refused; a repeat order is
+  flagged Duplicate, logged as Answered, confirmed, exported to CSV and printed as a slip;
+  signed-out visitors go to the login; staff can't open admin-only pages and the
+  database refuses their price, product, settings and order-delete changes.
+- `pnpm test:e2e` and GitHub Actions run them against a throwaway **local Supabase in
+  Docker** built from the migrations, never the live shop. No second Supabase project
+  or secrets needed.
 
 ## Phase 6: Anti-bot and ad tracking ⏳
 

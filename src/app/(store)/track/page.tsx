@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/track" },
 };
 
-export default function TrackPage({ searchParams }: PageProps<"/track">) {
+export default function TrackPage() {
   return (
     <div className="mx-auto max-w-3xl px-5 pt-28 pb-24">
       <p className="type-eyebrow text-hv-green">Cash on delivery</p>
@@ -18,8 +18,8 @@ export default function TrackPage({ searchParams }: PageProps<"/track">) {
         Enter the order number from your confirmation and the phone number you ordered with.
       </p>
       <div className="mt-8">
-        <Suspense fallback={<TrackForm />}>
-          <PrefilledForm searchParams={searchParams} />
+        <Suspense fallback={<div className="h-40 rounded-3xl bg-white shadow-sm" />}>
+          <TrackForm />
         </Suspense>
       </div>
       <div className="mt-10 flex justify-center">
@@ -27,9 +27,4 @@ export default function TrackPage({ searchParams }: PageProps<"/track">) {
       </div>
     </div>
   );
-}
-
-async function PrefilledForm({ searchParams }: Pick<PageProps<"/track">, "searchParams">) {
-  const { ref } = await searchParams;
-  return <TrackForm defaultReference={typeof ref === "string" ? ref.slice(0, 12) : ""} />;
 }
