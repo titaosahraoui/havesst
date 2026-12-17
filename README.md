@@ -1,36 +1,59 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# HOVEST: storefront + admin
 
-## Getting Started
+Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind v4 · shadcn/ui (Base UI) ·
+Motion + GSAP + Lenis · Supabase (Postgres, Auth, Storage) · Zod · React Hook Form ·
+Resend + React Email · pnpm.
 
-First, run the development server:
+See [docs/ART_DIRECTION.md](docs/ART_DIRECTION.md) for the visual system.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## First-time setup
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Full step-by-step guide: [docs/SETUP_SUPABASE.md](docs/SETUP_SUPABASE.md).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. **Supabase** (free): create a project at supabase.com.
+   - SQL Editor → run `supabase/migrations/0001_init.sql`, then `0002_algeria_cod.sql`, then `0003_admin.sql`, then `supabase/seed.sql` (demo catalogue).
+   - Set real delivery fees per wilaya in the `shipping_rates` table (the seeded ones are placeholders).
+   - Authentication → Users → *Add user* (your admin email + password). Turn **off** public sign-ups
+     (Authentication → Sign In / Providers) so nobody else can register.
+   - SQL Editor: `insert into public.profiles (id, email, role) values ('<user id>', '<email>', 'admin');`
+2. **Resend** (free): create an API key. Without a domain, Resend only delivers to the email address of
+   your own Resend account. That's fine for order alerts to yourself.
+3. `cp .env.example .env.local` and fill in the values.
+4. `pnpm install` then `pnpm dev` → http://localhost:3000 (admin: /admin).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Scripts
 
-## Learn More
+| | |
+|---|---|
+| `pnpm dev` | dev server |
+| `pnpm build` | production build |
+| `pnpm lint` / `pnpm typecheck` | checks |
+| `pnpm email` | preview email templates on :3001 |
 
-To learn more about Next.js, take a look at the following resources:
+## Deployment (Vercel)
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- **While building:** Vercel Hobby (free). Import the repo at vercel.com/new, add the same env vars as
+  `.env.local` (set `NEXT_PUBLIC_SITE_URL` to the Vercel URL), deploy.
+- **Before taking real orders:** upgrade the project to **Vercel Pro**. Hobby is non-commercial only.
+- At launch, also: verify a sending domain in Resend (for customer emails), and consider Supabase Pro
+  (free projects pause after a week of inactivity and have no backups).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## How an order flows
 
-## Deploy on Vercel
+`checkout form` (cash on delivery, wilaya + commune, home or stop-desk) → `placeOrder` server action (Zod, commune checked against wilaya) → `place_order()` SQL function (re-prices from the DB, adds the wilaya's delivery fee,
+locks + decrements stock, snapshots name/price into `order_items`, one transaction) → response to customer →
+**after** the response, `sendOrderNotification()` emails you via Resend and records `sent` / `failed` on the
+order, so a failed email never loses an order and can be retried.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Security rules
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `SUPABASE_SECRET_KEY` and `RESEND_API_KEY` are only read in `server-only` modules.
+- Visitors can read **active** catalogue rows only (RLS). Orders/customers/settings: admins only.
+- `proxy.ts` keeps signed-out users out of `/admin`; every admin page/action also calls `requireAdmin()`.
+
+## Status
+
+Done: project scaffold, brand tokens and fonts, Supabase schema/RLS/storage, homepage, shop grid,
+product page, bag, COD checkout (69 wilayas / 1,541 communes), order email, admin (dashboard, orders,
+products with variants and photo upload, inventory, categories, customers, settings and delivery fees).
+Next: connect a real Supabase project and test every screen with data.
