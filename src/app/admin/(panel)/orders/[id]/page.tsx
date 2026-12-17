@@ -1,11 +1,25 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Phone } from "lucide-react";
-import { OrderActions, OrderNoteForm, ResendEmailButton } from "@/components/admin/orders/order-actions";
+import { ArrowLeft, Ban, Phone, TriangleAlert } from "lucide-react";
+import {
+  BlockPhoneButton,
+  CallLogger,
+  OrderActions,
+  OrderNoteForm,
+  ResendEmailButton,
+} from "@/components/admin/orders/order-actions";
 import { StatusPill } from "@/components/admin/status-badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { deliveryLabel, formatDateTime, notificationMeta, orderStatusMeta } from "@/lib/admin/labels";
+import {
+  callOutcomeMeta,
+  deliveryLabel,
+  formatDateTime,
+  isClosedStatus,
+  notificationMeta,
+  orderStatusMeta,
+  riskFlagMeta,
+} from "@/lib/admin/labels";
 import { formatMoney } from "@/lib/money";
 import { createClient } from "@/lib/supabase/server";
 import type { OrderItem } from "@/types/database";
@@ -19,6 +33,12 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
   const supabase = await createClient();
   const { data: order } = await supabase.from("orders").select("*, order_items(*)").eq("id", id).maybeSingle();
   if (!order) notFound();
+
+  const [{ data: calls }, { data: blocked }, { count: otherOrders }] = await Promise.all([
+    supabase.from("order_calls").select("*").eq("order_id", id).order("created_at", { ascending: false }),
+    supabase.from("blocked_phones").select("phone, reason").eq("phone", order.customer_phone).maybeSingle(),
+    supabase.from("orders").select("id", { count: "exact", head: true }).eq("customer_phone", order.customer_phone).neq("id", id),
+  ]);
 
   const items = (order as typeof order & { order_items: OrderItem[] }).order_items;
   const money = (c: number) => formatMoney(c, order.currency);
@@ -41,6 +61,23 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
         </div>
         <OrderActions orderId={order.id} status={order.status} />
       </div>
+
+      {blocked || order.risk_flags.length > 0 ? (
+        <div className="space-y-2 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+          {blocked ? (
+            <p className="flex items-start gap-2 font-semibold text-red-800">
+              <Ban className="mt-0.5 size-4 shrink-0" />
+              This number is blocked{blocked.reason ? `: ${blocked.reason}` : ""}. It can&apos;t place new orders.
+            </p>
+          ) : null}
+          {order.risk_flags.map((flag) => (
+            <p key={flag} className="flex items-start gap-2">
+              <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+              <span><strong>{riskFlagMeta[flag].label}.</strong> {riskFlagMeta[flag].hint}</span>
+            </p>
+          ))}
+        </div>
+      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
         <div className="space-y-6">
@@ -79,6 +116,26 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
 
         <div className="space-y-6">
           <Card className="rounded-2xl">
+            <CardHeader><CardTitle>Confirmation calls</CardTitle></CardHeader>
+            <CardContent className="space-y-4 text-sm">
+              {isClosedStatus(order.status) ? null : <CallLogger orderId={order.id} />}
+              {calls?.length ? (
+                <ol className="space-y-2 border-t pt-3">
+                  {calls.map((c) => (
+                    <li key={c.id} className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                      <StatusPill {...callOutcomeMeta[c.outcome]} />
+                      <span className="text-xs text-muted-foreground">{formatDateTime(c.created_at)}</span>
+                      {c.note ? <span className="w-full text-muted-foreground">{c.note}</span> : null}
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="text-muted-foreground">No calls logged yet.</p>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="rounded-2xl">
             <CardHeader><CardTitle>Customer</CardTitle></CardHeader>
             <CardContent className="space-y-3 text-sm">
               <p className="text-base font-semibold">{order.customer_name}</p>
@@ -89,6 +146,14 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
                 <a href={`https://wa.me/${phoneIntl}`} target="_blank" rel="noreferrer" className="rounded-full border px-3.5 py-1.5 text-sm hover:bg-muted">WhatsApp</a>
               </div>
               {order.customer_email ? <p className="text-muted-foreground">{order.customer_email}</p> : null}
+              {otherOrders ? (
+                <Link href={`/admin/orders?q=${order.customer_phone}`} className="block text-hv-green underline-offset-4 hover:underline">
+                  {otherOrders} other order{otherOrders > 1 ? "s" : ""} from this number
+                </Link>
+              ) : (
+                <p className="text-muted-foreground">First order from this number</p>
+              )}
+              <BlockPhoneButton phone={order.customer_phone} blocked={Boolean(blocked)} />
             </CardContent>
           </Card>
 

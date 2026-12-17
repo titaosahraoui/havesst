@@ -1,6 +1,6 @@
-import type { DeliveryType, NotificationStatus, OrderStatus, ProductStatus } from "@/types/database";
+import type { CallOutcome, DeliveryType, NotificationStatus, OrderStatus, ProductStatus, RiskFlag } from "@/types/database";
 
-export const ORDER_STATUSES: OrderStatus[] = ["pending", "confirmed", "processing", "shipped", "delivered", "cancelled"];
+export const ORDER_STATUSES: OrderStatus[] = ["pending", "confirmed", "processing", "shipped", "delivered", "returned", "cancelled"];
 
 export const orderStatusMeta: Record<OrderStatus, { label: string; className: string; hint: string }> = {
   pending: { label: "Pending", className: "bg-amber-100 text-amber-900", hint: "New order: call the customer to confirm" },
@@ -8,6 +8,7 @@ export const orderStatusMeta: Record<OrderStatus, { label: string; className: st
   processing: { label: "Preparing", className: "bg-sky-100 text-sky-900", hint: "Being packed" },
   shipped: { label: "Shipped", className: "bg-indigo-100 text-indigo-900", hint: "Handed to the courier" },
   delivered: { label: "Delivered", className: "bg-hv-green text-white", hint: "Delivered and paid (COD)" },
+  returned: { label: "Returned", className: "bg-orange-100 text-orange-900", hint: "Refused at the door or sent back: items returned to stock" },
   cancelled: { label: "Cancelled", className: "bg-red-100 text-red-900", hint: "Cancelled: items returned to stock" },
 };
 
@@ -17,6 +18,24 @@ export const nextOrderStatus: Partial<Record<OrderStatus, OrderStatus>> = {
   confirmed: "processing",
   processing: "shipped",
   shipped: "delivered",
+};
+
+// Order is closed: stock already returned, status can't change any more.
+export const isClosedStatus = (s: OrderStatus) => s === "cancelled" || s === "returned";
+
+export const CALL_OUTCOMES: CallOutcome[] = ["answered", "no_answer", "refused", "wrong_number"];
+
+export const callOutcomeMeta: Record<CallOutcome, { label: string; className: string }> = {
+  answered: { label: "Answered", className: "bg-emerald-100 text-emerald-900" },
+  no_answer: { label: "No answer", className: "bg-amber-100 text-amber-900" },
+  refused: { label: "Refused", className: "bg-red-100 text-red-900" },
+  wrong_number: { label: "Wrong number", className: "bg-zinc-200 text-zinc-800" },
+};
+
+export const riskFlagMeta: Record<RiskFlag, { label: string; hint: string }> = {
+  duplicate: { label: "Duplicate", hint: "This phone placed another order in the last 24 hours." },
+  previous_refusal: { label: "Refused before", hint: "This phone refused a delivery or a confirmation call before." },
+  previous_cancel: { label: "Cancelled before", hint: "This phone has cancelled orders." },
 };
 
 export const productStatusMeta: Record<ProductStatus, { label: string; className: string }> = {

@@ -18,6 +18,8 @@ const friendly: Record<string, string> = {
   INVALID_WILAYA: "Please choose your wilaya.",
   DELIVERY_UNAVAILABLE: "This delivery option isn't available in your wilaya. Please pick the other one.",
   ADDRESS_REQUIRED: "Please enter your street address for home delivery.",
+  // Deliberately neutral: don't tell a blocked number why.
+  PHONE_BLOCKED: "We can't take this order online. Please contact us by phone or WhatsApp.",
 };
 
 // Cash on delivery: 1. validate  2. save the order atomically (prices and delivery fee

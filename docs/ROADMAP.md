@@ -1,0 +1,73 @@
+# HOVEST roadmap
+
+Ordered by value for a cash-on-delivery (COD) shop in Algeria, and by what can be
+built without outside accounts. Each phase ships on its own.
+
+Legend: ✅ done · 🚧 in progress · ⏳ waiting on a decision or an account
+
+---
+
+## Phase 1: Fewer fake orders ✅
+
+Fake and refused orders are the biggest cost of COD: the courier fee is paid for
+nothing and stock is tied up.
+
+- **Call log on each order.** Outcomes: answered, no answer, refused, wrong number,
+  with an optional note. The latest outcome shows in the orders list.
+- **Risk flags, set automatically when the order is placed:**
+  - `duplicate`: same phone placed another order in the last 24 h.
+  - `previous_refusal`: this phone refused a delivery or a confirmation call before.
+  - `previous_cancel`: this phone has cancelled orders.
+- **Blocked phone numbers.** One click on an order blocks its number. A blocked number
+  can't place an order (the database refuses it, not just the website).
+- **Returned** status for parcels refused at the door: stock goes back, no revenue counted,
+  and the number is flagged `previous_refusal` on its next order.
+- Database: migrations `0005_returned_status.sql` and `0006_fake_orders.sql`.
+
+## Phase 2: Customer follow-up
+
+- **Track my order** page: order reference + phone number → status and timeline.
+  No login. Rate-limited so it can't be used to guess orders.
+- **WhatsApp button** on product, checkout-success and tracking pages
+  (store WhatsApp number set in admin Settings).
+
+## Phase 3: Admin extras
+
+- **Export orders to CSV** (current filter), for the courier or accounting.
+- **Print delivery slips**: one A6/A4 page per order with the COD amount, address and
+  phone; print several at once from the orders list.
+- **Staff accounts with limited access**: staff handle orders and calls; only admins
+  change products, prices, delivery fees and settings (enforced in the database).
+
+## Phase 4: Search and sharing
+
+- `sitemap.xml` and `robots.txt`.
+- Product structured data (Google rich results: price in DZD, availability).
+- Link previews (Open Graph images) for products and categories.
+- Image loading fix (`loading="eager"` / priority on above-the-fold photos).
+
+## Phase 5: Automated checkout test
+
+- Playwright test: add to bag → checkout → order appears in admin → cancel restores stock.
+- Runs on every push (GitHub Actions) against a **separate test database**
+  (local Supabase in Docker, or a second free Supabase project), never the live shop.
+
+## Phase 6: Anti-bot and ad tracking ⏳
+
+- **Cloudflare Turnstile** on checkout. ⏳ Needs a free Cloudflare account (site key + secret key).
+- **Ad pixels**: Meta (Facebook/Instagram) and TikTok, with a *purchase* event sent when an
+  order is **confirmed by phone**, not when it's placed, so ads optimise for real buyers.
+  ⏳ Needs the pixel IDs and which platforms you'll advertise on.
+
+## Phase 7: Arabic and French ⏳
+
+- Shop in French and Arabic (right-to-left layout for Arabic), language switcher,
+  translated product names and descriptions in the admin.
+- ⏳ Decide: French + Arabic only, or English too? Who writes the Arabic product texts?
+
+## Phase 8: Courier integration ⏳
+
+- Create the shipment from the admin, store the tracking number, sync delivery status
+  (delivered / returned) back into the order automatically.
+- ⏳ Needs the carrier you'll use (Yalidine, ZR Express, Maystro, …) and its API account.
+  Their delivery fees can also replace the manual fee table.

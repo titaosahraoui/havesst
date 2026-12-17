@@ -5,7 +5,7 @@ export type ActionResult<T = undefined> =
 const known: Record<string, string> = {
   NOT_AUTHORIZED: "You don't have permission to do this.",
   ORDER_NOT_FOUND: "This order no longer exists.",
-  ORDER_CANCELLED: "This order is cancelled and can't be changed.",
+  ORDER_CANCELLED: "This order is closed (cancelled or returned) and can't be changed.",
   "23505": "That value is already used (SKU or slug must be unique).",
   "23503": "This item is still used elsewhere and can't be deleted.",
 };

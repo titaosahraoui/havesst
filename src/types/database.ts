@@ -17,7 +17,10 @@ export type OrderStatus =
   | "processing"
   | "shipped"
   | "delivered"
+  | "returned"
   | "cancelled";
+export type CallOutcome = "answered" | "no_answer" | "refused" | "wrong_number";
+export type RiskFlag = "duplicate" | "previous_refusal" | "previous_cancel";
 export type NotificationStatus = "pending" | "sent" | "failed";
 export type DeliveryType = "home" | "desk";
 export type PaymentMethod = "cod";
@@ -130,6 +133,9 @@ export type Order = {
   country: string;
   notes: string | null;
   admin_note: string | null;
+  risk_flags: RiskFlag[];
+  last_call_outcome: CallOutcome | null;
+  call_count: number;
   status: OrderStatus;
   currency: string;
   subtotal_cents: number;
@@ -153,6 +159,22 @@ export type OrderItem = {
   unit_price_cents: number;
   quantity: number;
   line_total_cents: number;
+};
+
+export type OrderCall = {
+  id: string;
+  order_id: string;
+  outcome: CallOutcome;
+  note: string | null;
+  created_by: string | null;
+  created_at: string;
+};
+
+export type BlockedPhone = {
+  phone: string;
+  reason: string | null;
+  created_by: string | null;
+  created_at: string;
 };
 
 export type Database = {
@@ -187,6 +209,8 @@ export type Database = {
         | "quantity"
         | "line_total_cents"
       >;
+      order_calls: Table<OrderCall, "order_id" | "outcome">;
+      blocked_phones: Table<BlockedPhone, "phone">;
     };
     Views: {
       customer_stats: {
@@ -206,6 +230,7 @@ export type Database = {
       app_role: AppRole;
       product_status: ProductStatus;
       order_status: OrderStatus;
+      call_outcome: CallOutcome;
       notification_status: NotificationStatus;
       delivery_type: DeliveryType;
       payment_method: PaymentMethod;

@@ -2,7 +2,14 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { resendOrderNotification, saveAdminNote, updateOrderStatus } from "@/actions/admin/orders";
+import {
+  blockPhone,
+  logOrderCall,
+  resendOrderNotification,
+  saveAdminNote,
+  unblockPhone,
+  updateOrderStatus,
+} from "@/actions/admin/orders";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -13,8 +20,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { ORDER_STATUSES, nextOrderStatus, orderStatusMeta } from "@/lib/admin/labels";
+import {
+  CALL_OUTCOMES,
+  ORDER_STATUSES,
+  callOutcomeMeta,
+  isClosedStatus,
+  nextOrderStatus,
+  orderStatusMeta,
+} from "@/lib/admin/labels";
 import type { OrderStatus } from "@/types/database";
 
 const nextLabel: Partial<Record<OrderStatus, string>> = {
@@ -24,9 +39,26 @@ const nextLabel: Partial<Record<OrderStatus, string>> = {
   delivered: "Mark delivered (paid)",
 };
 
+const closeCopy = {
+  cancelled: {
+    title: "Cancel this order?",
+    body: "The items go back into stock. A cancelled order can't be reopened.",
+    keep: "Keep order",
+    confirm: "Cancel order",
+  },
+  returned: {
+    title: "Mark this order as returned?",
+    body: "Use this when the customer refused the parcel or the courier sent it back. The items go back into stock and the order can't be reopened. Consider blocking the number too.",
+    keep: "Not returned",
+    confirm: "Mark returned",
+  },
+} as const;
+
+type CloseTarget = keyof typeof closeCopy;
+
 export function OrderActions({ orderId, status }: { orderId: string; status: OrderStatus }) {
   const [pending, start] = useTransition();
-  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [closeTarget, setCloseTarget] = useState<CloseTarget | null>(null);
   const next = nextOrderStatus[status];
 
   function setStatus(s: OrderStatus) {
@@ -37,7 +69,8 @@ export function OrderActions({ orderId, status }: { orderId: string; status: Ord
     });
   }
 
-  if (status === "cancelled") return null;
+  if (isClosedStatus(status)) return null;
+  const copy = closeTarget ? closeCopy[closeTarget] : null;
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -47,7 +80,7 @@ export function OrderActions({ orderId, status }: { orderId: string; status: Ord
         value={status}
         onChange={(e) => {
           const s = e.target.value as OrderStatus;
-          if (s === "cancelled") setConfirmCancel(true);
+          if (s === "cancelled" || s === "returned") setCloseTarget(s);
           else setStatus(s);
         }}
         className="h-10 rounded-full border bg-white px-4 text-sm"
@@ -61,34 +94,150 @@ export function OrderActions({ orderId, status }: { orderId: string; status: Ord
           {pending ? "Saving…" : nextLabel[next]}
         </Button>
       ) : null}
-      <Button variant="destructive" disabled={pending} onClick={() => setConfirmCancel(true)} className="h-10 rounded-full px-5">
-        Cancel order
-      </Button>
+      {status === "shipped" ? (
+        <Button variant="outline" disabled={pending} onClick={() => setCloseTarget("returned")} className="h-10 rounded-full px-5">
+          Returned
+        </Button>
+      ) : (
+        <Button variant="destructive" disabled={pending} onClick={() => setCloseTarget("cancelled")} className="h-10 rounded-full px-5">
+          Cancel order
+        </Button>
+      )}
 
-      <Dialog open={confirmCancel} onOpenChange={setConfirmCancel}>
+      <Dialog open={closeTarget !== null} onOpenChange={(open) => !open && setCloseTarget(null)}>
+        <DialogContent>
+          {copy && closeTarget ? (
+            <>
+              <DialogHeader>
+                <DialogTitle>{copy.title}</DialogTitle>
+                <DialogDescription>{copy.body}</DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
+                <DialogClose render={<Button variant="outline" />}>{copy.keep}</DialogClose>
+                <Button
+                  variant="destructive"
+                  disabled={pending}
+                  onClick={() => {
+                    setCloseTarget(null);
+                    setStatus(closeTarget);
+                  }}
+                >
+                  {copy.confirm}
+                </Button>
+              </DialogFooter>
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+// One tap per call: the outcome is saved with an optional note.
+export function CallLogger({ orderId }: { orderId: string }) {
+  const [note, setNote] = useState("");
+  const [pending, start] = useTransition();
+  return (
+    <div className="space-y-3">
+      <Input
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        maxLength={500}
+        placeholder="Optional note: call back after 18:00…"
+        className="h-10 bg-white"
+      />
+      <div className="grid grid-cols-2 gap-2">
+        {CALL_OUTCOMES.map((outcome) => (
+          <Button
+            key={outcome}
+            variant="outline"
+            disabled={pending}
+            className="h-10 rounded-full"
+            onClick={() =>
+              start(async () => {
+                const r = await logOrderCall(orderId, outcome, note);
+                if (r.ok) {
+                  setNote("");
+                  toast.success(`Call logged: ${callOutcomeMeta[outcome].label}`);
+                } else toast.error(r.error);
+              })
+            }
+          >
+            {callOutcomeMeta[outcome].label}
+          </Button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function BlockPhoneButton({ phone, blocked }: { phone: string; blocked: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [pending, start] = useTransition();
+
+  if (blocked) {
+    return (
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={pending}
+        className="rounded-full"
+        onClick={() =>
+          start(async () => {
+            const r = await unblockPhone(phone);
+            if (r.ok) toast.success("Number unblocked");
+            else toast.error(r.error);
+          })
+        }
+      >
+        {pending ? "Saving…" : "Unblock number"}
+      </Button>
+    );
+  }
+
+  return (
+    <>
+      <Button variant="outline" size="sm" className="rounded-full text-destructive" onClick={() => setOpen(true)}>
+        Block this number
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Cancel this order?</DialogTitle>
+            <DialogTitle>Block {phone}?</DialogTitle>
             <DialogDescription>
-              The items go back into stock. A cancelled order can&apos;t be reopened.
+              This number won&apos;t be able to place new orders on the website. Existing orders are not changed.
+              You can unblock it from any of its orders.
             </DialogDescription>
           </DialogHeader>
+          <Input
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            maxLength={300}
+            placeholder="Reason (optional): refused 2 parcels"
+            className="h-10"
+          />
           <DialogFooter>
-            <DialogClose render={<Button variant="outline" />}>Keep order</DialogClose>
+            <DialogClose render={<Button variant="outline" />}>Keep allowed</DialogClose>
             <Button
               variant="destructive"
               disabled={pending}
-              onClick={() => {
-                setConfirmCancel(false);
-                setStatus("cancelled");
-              }}
+              onClick={() =>
+                start(async () => {
+                  const r = await blockPhone(phone, reason);
+                  if (r.ok) {
+                    setOpen(false);
+                    toast.success("Number blocked");
+                  } else toast.error(r.error);
+                })
+              }
             >
-              Cancel order
+              {pending ? "Blocking…" : "Block number"}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }
 

@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Search } from "lucide-react";
+import { Search, TriangleAlert } from "lucide-react";
 import { PageHeader } from "@/components/admin/page-header";
 import { Pagination } from "@/components/admin/pagination";
 import { StatusPill } from "@/components/admin/status-badge";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ORDER_STATUSES, formatDateTime, notificationMeta, orderStatusMeta } from "@/lib/admin/labels";
+import { ORDER_STATUSES, callOutcomeMeta, formatDateTime, notificationMeta, orderStatusMeta, riskFlagMeta } from "@/lib/admin/labels";
 import { cleanSearch, pageParam } from "@/lib/admin/search";
 import { createClient } from "@/lib/supabase/server";
 import { formatMoney } from "@/lib/money";
@@ -26,7 +26,7 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
 
   let query = supabase
     .from("orders")
-    .select("id, reference, created_at, customer_name, customer_phone, wilaya_code, wilaya_name, commune_name, delivery_type, total_cents, currency, status, notification_status", { count: "exact" })
+    .select("id, reference, created_at, customer_name, customer_phone, wilaya_code, wilaya_name, commune_name, delivery_type, total_cents, currency, status, notification_status, risk_flags, last_call_outcome, call_count", { count: "exact" })
     .order("created_at", { ascending: false })
     .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
   if (status) query = query.eq("status", status);
@@ -79,19 +79,26 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
               <TableHead>Wilaya</TableHead>
               <TableHead className="text-right">Total</TableHead>
               <TableHead>Status</TableHead>
+              <TableHead className="hidden lg:table-cell">Last call</TableHead>
               <TableHead className="hidden xl:table-cell">Email</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {error ? (
-              <TableRow><TableCell colSpan={7} className="py-10 text-center text-destructive">Couldn&apos;t load orders.</TableCell></TableRow>
+              <TableRow><TableCell colSpan={8} className="py-10 text-center text-destructive">Couldn&apos;t load orders.</TableCell></TableRow>
             ) : !orders?.length ? (
-              <TableRow><TableCell colSpan={7} className="py-10 text-center text-muted-foreground">{q || status ? "No orders match these filters." : "No orders yet."}</TableCell></TableRow>
+              <TableRow><TableCell colSpan={8} className="py-10 text-center text-muted-foreground">{q || status ? "No orders match these filters." : "No orders yet."}</TableCell></TableRow>
             ) : (
               orders.map((o) => (
                 <TableRow key={o.id} className="relative">
                   <TableCell>
                     <Link href={`/admin/orders/${o.id}`} className="font-mono font-semibold text-hv-green after:absolute after:inset-0">{o.reference}</Link>
+                    {o.risk_flags.length ? (
+                      <div className="mt-1 flex items-center gap-1 text-xs font-medium text-amber-700" title={o.risk_flags.map((f) => riskFlagMeta[f].hint).join("\n")}>
+                        <TriangleAlert className="size-3.5" />
+                        {o.risk_flags.map((f) => riskFlagMeta[f].label).join(", ")}
+                      </div>
+                    ) : null}
                   </TableCell>
                   <TableCell className="text-muted-foreground">{formatDateTime(o.created_at)}</TableCell>
                   <TableCell>
@@ -104,6 +111,16 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
                   </TableCell>
                   <TableCell className="text-right font-semibold tabular-nums">{formatMoney(o.total_cents, o.currency)}</TableCell>
                   <TableCell><StatusPill {...orderStatusMeta[o.status]} /></TableCell>
+                  <TableCell className="hidden lg:table-cell">
+                    {o.last_call_outcome ? (
+                      <div className="flex items-center gap-1.5">
+                        <StatusPill {...callOutcomeMeta[o.last_call_outcome]} />
+                        {o.call_count > 1 ? <span className="text-xs text-muted-foreground">×{o.call_count}</span> : null}
+                      </div>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">Not called</span>
+                    )}
+                  </TableCell>
                   <TableCell className="hidden xl:table-cell"><StatusPill {...notificationMeta[o.notification_status]} /></TableCell>
                 </TableRow>
               ))

@@ -3,11 +3,13 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { dbError, type ActionResult } from "@/lib/admin/action-result";
+import { CALL_OUTCOMES, ORDER_STATUSES } from "@/lib/admin/labels";
 import { requireAdmin } from "@/lib/auth";
 import { sendOrderNotification } from "@/lib/email/send-order-notification";
-import type { OrderStatus } from "@/types/database";
+import { algerianPhone } from "@/lib/validations/checkout";
+import type { CallOutcome, OrderStatus } from "@/types/database";
 
-const statusSchema = z.enum(["pending", "confirmed", "processing", "shipped", "delivered", "cancelled"]);
+const statusSchema = z.enum(ORDER_STATUSES);
 
 export async function updateOrderStatus(orderId: string, status: OrderStatus): Promise<ActionResult> {
   const { supabase } = await requireAdmin();
@@ -44,4 +46,45 @@ export async function resendOrderNotification(orderId: string): Promise<ActionRe
   } catch {
     return { ok: false, error: "Couldn't send the email. Check your Resend settings." };
   }
+}
+
+// Log a confirmation call. The order keeps the latest outcome (database trigger).
+export async function logOrderCall(orderId: string, outcome: CallOutcome, note: string): Promise<ActionResult> {
+  const { supabase } = await requireAdmin();
+  const parsed = z
+    .object({ orderId: z.uuid(), outcome: z.enum(CALL_OUTCOMES), note: z.string().trim().max(500) })
+    .safeParse({ orderId, outcome, note });
+  if (!parsed.success) return { ok: false, error: "Note is too long (500 characters max)." };
+
+  const { error } = await supabase
+    .from("order_calls")
+    .insert({ order_id: orderId, outcome: parsed.data.outcome, note: parsed.data.note || null });
+  if (error) return { ok: false, error: dbError(error) };
+  refresh();
+  return { ok: true };
+}
+
+// Blocked numbers can't place orders: place_order refuses them in the database.
+export async function blockPhone(phone: string, reason: string): Promise<ActionResult> {
+  const { supabase } = await requireAdmin();
+  const parsed = z.object({ phone: algerianPhone, reason: z.string().trim().max(300) }).safeParse({ phone, reason });
+  if (!parsed.success) return { ok: false, error: "Invalid phone number or reason too long." };
+
+  const { error } = await supabase
+    .from("blocked_phones")
+    .upsert({ phone: parsed.data.phone, reason: parsed.data.reason || null }, { onConflict: "phone", ignoreDuplicates: true });
+  if (error) return { ok: false, error: dbError(error) };
+  refresh();
+  return { ok: true };
+}
+
+export async function unblockPhone(phone: string): Promise<ActionResult> {
+  const { supabase } = await requireAdmin();
+  const parsed = algerianPhone.safeParse(phone);
+  if (!parsed.success) return { ok: false, error: "Invalid phone number." };
+
+  const { error } = await supabase.from("blocked_phones").delete().eq("phone", parsed.data);
+  if (error) return { ok: false, error: dbError(error) };
+  refresh();
+  return { ok: true };
 }
