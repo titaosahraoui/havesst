@@ -85,9 +85,14 @@ nothing and stock is tied up.
   translated product names and descriptions in the admin.
 - ⏳ Decide: French + Arabic only, or English too? Who writes the Arabic product texts?
 
-## Phase 8: Courier integration ⏳
+## Phase 8: Courier integration ✅ (first version)
 
-- Create the shipment from the admin, store the tracking number, sync delivery status
-  (delivered / returned) back into the order automatically.
-- ⏳ Needs the carrier you'll use (Yalidine, ZR Express, Maystro, …) and its API account.
-  Their delivery fees can also replace the manual fee table.
+- ✅ Yalidine, ZR Express (new platform and legacy Procolis) and NOEST adapters: send a
+  confirmed order from its admin page, pick the courier's stop-desk, store the tracking
+  number, refresh the status, open the courier label, cancel the parcel.
+- ✅ The customer tracking page shows the courier and tracking number; the CSV export too.
+- ✅ Keys live in server environment variables only; see docs/COURIERS.md.
+- ⏳ Not yet tested against a live courier account: the API contracts come from
+  open-source clients. Test each courier with a real order before relying on it.
+- Later: sync delivered / returned back into the order automatically (a cron job
+  or the courier's webhooks), and use the couriers' fee lists instead of the manual table.

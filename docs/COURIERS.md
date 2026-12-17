@@ -1,0 +1,68 @@
+# Couriers: Yalidine, ZR Express, NOEST
+
+The admin can send a **confirmed** order to a courier from the order's page
+(card **Courier**). The courier gets the customer, the address and the amount to
+collect; the order stores the tracking number and moves to **Preparing**.
+
+## 1. Connect a courier
+
+API keys are secrets, so they are **not** typed into the admin. They go into the
+server environment:
+
+- On your computer: the file `.env.local`.
+- On Vercel: **Project → Settings → Environment Variables**, then redeploy.
+
+Only couriers with all their keys set appear in the admin. **Settings → Couriers**
+shows which are connected (never the keys themselves).
+
+| Courier | Variables | Where to find them |
+|---|---|---|
+| Yalidine | `YALIDINE_API_ID`, `YALIDINE_API_TOKEN`, `YALIDINE_FROM_WILAYA` | Yalidine dashboard → Développement / API. `YALIDINE_FROM_WILAYA` is the wilaya you ship from, spelled as Yalidine spells it (e.g. `Alger`). |
+| ZR Express (new platform) | `ZR_API_KEY`, `ZR_TENANT_ID` | ZR portal → API / integrations: **Secret Key** and **Tenant ID**. |
+| ZR Express (older accounts) | `ZR_TOKEN`, `ZR_KEY` | ZR (Procolis) → Paramètres → Info personnelles: **Token** and **Key**. Used only when the two above are empty. |
+| NOEST | `NOEST_API_TOKEN`, `NOEST_USER_GUID` | NOEST merchant dashboard → API. |
+
+## 2. Send an order
+
+1. Call the customer and mark the order **Confirmed**.
+2. In **Courier**, pick the courier, check the weight and the commune spelling.
+   Couriers use their own commune lists: if one refuses the commune, fix the
+   spelling and send again.
+3. For stop-desk orders, pick the courier's desk (loaded from the courier).
+4. **Send**. The tracking number appears, the customer sees it on **Track my order**.
+
+The courier collects the **order total, delivery included** (what the customer saw
+at checkout). For Yalidine the parcel is sent as "free shipping", so Yalidine does
+not add its own fee on top.
+
+After sending: **Refresh status** asks the courier for the latest event,
+**Courier label** opens the courier's printable label, **Cancel shipment** cancels
+it at the courier (only before they pick it up) and frees the order to send again.
+
+| | Yalidine | ZR new | ZR older | NOEST |
+|---|---|---|---|---|
+| Stop-desk picker | ✅ | ✅ | — (not needed) | ✅ |
+| Label | ✅ | ✅ | print from ZR dashboard | ✅ (PDF) |
+| Cancel through the API | ✅ (while "En préparation") | ✅ | cancel in ZR dashboard | ✅ |
+
+NOEST needs two steps (create, then validate). If validation fails, the order is
+created as a draft and the admin shows a warning: validate it in the NOEST dashboard.
+
+## 3. Before relying on it
+
+The courier APIs' official docs need a merchant login, so this integration was
+written from open-source client libraries and **has not been run against a live
+account yet**. Before your first real orders, for each courier you use:
+
+1. Put its keys in `.env.local`, run the shop locally, place a test order, confirm it.
+2. Send it, check the parcel in the courier's dashboard (name, phone, commune,
+   amount), open the label, then **Cancel shipment**.
+3. If anything is refused or wrong, send me the exact error shown in the admin.
+
+## For developers
+
+- Code: `src/lib/couriers/` (one file per courier, same `Courier` interface),
+  actions in `src/actions/admin/courier.ts`, label route `/admin/courier/label/[orderId]`.
+- `COURIER_TEST_MODE=true` enables a fake "Test courier" that never calls the
+  network (used by the e2e tests; a commune named `Nowhere` is refused on purpose).
+  Never set it in production.

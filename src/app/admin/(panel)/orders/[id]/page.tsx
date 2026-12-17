@@ -21,7 +21,9 @@ import {
   riskFlagMeta,
 } from "@/lib/admin/labels";
 import { formatMoney } from "@/lib/money";
+import { CourierCard } from "@/components/admin/orders/courier-card";
 import { isOwner, requireAdmin } from "@/lib/auth";
+import { COURIER_LABELS, configuredCouriers } from "@/lib/couriers";
 import type { OrderItem } from "@/types/database";
 
 export const metadata: Metadata = { title: "Order" };
@@ -170,6 +172,26 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
               {order.address_line1 ? <p>{order.address_line1}</p> : null}
               {order.address_line2 ? <p className="text-muted-foreground">{order.address_line2}</p> : null}
               {order.notes ? <p className="mt-3 rounded-lg bg-muted p-3 italic">“{order.notes}”</p> : null}
+            </CardContent>
+          </Card>
+
+          <Card className="rounded-2xl">
+            <CardHeader><CardTitle>Courier</CardTitle></CardHeader>
+            <CardContent>
+              <CourierCard
+                orderId={order.id}
+                status={order.status}
+                deliveryType={order.delivery_type}
+                wilayaCode={order.wilaya_code}
+                communeName={order.commune_name}
+                couriers={configuredCouriers()}
+                shipment={
+                  order.courier
+                    ? { courier: order.courier, courierLabel: COURIER_LABELS[order.courier], tracking: order.courier_tracking, status: order.courier_status, statusAt: order.courier_status_at }
+                    : null
+                }
+                error={order.courier_error}
+              />
             </CardContent>
           </Card>
 

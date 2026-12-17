@@ -52,6 +52,8 @@ const env = {
   RESEND_API_KEY: "re_e2e_not_used",
   ORDER_NOTIFICATION_EMAIL: "orders@example.test",
   EMAIL_DRY_RUN: "true",
+  // The fake courier: no network calls, no real courier keys needed.
+  COURIER_TEST_MODE: "true",
   NEXT_DIST_DIR: ".next-e2e",
   E2E_PORT: PORT,
   E2E_PASSWORD: process.env.E2E_PASSWORD ?? randomBytes(18).toString("base64url"),

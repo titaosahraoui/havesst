@@ -17,6 +17,7 @@ export type TrackedOrder = {
   communeName: string;
   totalCents: number;
   currency: string;
+  courier: { name: string; tracking: string } | null;
   items: { name: string; variant: string | null; quantity: number }[];
 };
 
@@ -31,6 +32,8 @@ const referenceSchema = z
   .transform((digits) => `HV-${digits.padStart(6, "0")}`);
 
 const inputSchema = z.object({ reference: referenceSchema, phone: algerianPhone });
+
+const COURIER_NAMES = { yalidine: "Yalidine", zr: "ZR Express", noest: "NOEST Express", test: "Test courier" } as const;
 
 const NOT_FOUND = "We couldn't find an order with this number and phone. Check both and try again.";
 
@@ -61,7 +64,7 @@ export async function trackOrder(input: { reference: string; phone: string }): P
 
   const { data: order } = await db
     .from("orders")
-    .select("reference, status, created_at, updated_at, delivery_type, wilaya_name, commune_name, total_cents, currency, order_items(product_name, variant_label, quantity)")
+    .select("reference, status, created_at, updated_at, delivery_type, wilaya_name, commune_name, total_cents, currency, courier, courier_tracking, order_items(product_name, variant_label, quantity)")
     .eq("reference", reference)
     .eq("customer_phone", phone)
     .maybeSingle();
@@ -80,6 +83,7 @@ export async function trackOrder(input: { reference: string; phone: string }): P
       communeName: order.commune_name,
       totalCents: order.total_cents,
       currency: order.currency,
+      courier: order.courier && order.courier_tracking ? { name: COURIER_NAMES[order.courier], tracking: order.courier_tracking } : null,
       items: items.map((i) => ({ name: i.product_name, variant: i.variant_label, quantity: i.quantity })),
     },
   };

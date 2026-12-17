@@ -124,6 +124,11 @@ function OrderStatusCard({ order }: { order: TrackedOrder }) {
         <div className="space-y-1">
           <p className="type-eyebrow text-muted-foreground">Delivery</p>
           <p>{order.deliveryType === "home" ? "Home delivery" : "Stop-desk pickup"} · {order.communeName}, {order.wilayaName}</p>
+          {order.courier ? (
+            <p>
+              Courier: {order.courier.name} · <span className="font-mono">{order.courier.tracking}</span>
+            </p>
+          ) : null}
           <p className="pt-2 font-semibold">To pay on delivery: {formatMoney(order.totalCents, order.currency)}</p>
         </div>
       </div>

@@ -10,6 +10,7 @@ type Table<Row, Required extends keyof Row = never> = {
 };
 
 export type AppRole = "admin" | "staff";
+export type CourierId = "yalidine" | "zr" | "noest" | "test";
 export type ProductStatus = "draft" | "active" | "archived";
 export type OrderStatus =
   | "pending"
@@ -137,6 +138,14 @@ export type Order = {
   risk_flags: RiskFlag[];
   last_call_outcome: CallOutcome | null;
   call_count: number;
+  courier: CourierId | null;
+  courier_tracking: string | null;
+  courier_shipment_id: string | null;
+  courier_label_url: string | null;
+  courier_status: string | null;
+  courier_status_at: string | null;
+  courier_error: string | null;
+  courier_sent_at: string | null;
   status: OrderStatus;
   currency: string;
   subtotal_cents: number;

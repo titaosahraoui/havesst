@@ -15,6 +15,7 @@ export const users = {
 export const phones = {
   buyer: "0550000011",
   repeat: "0550000022",
+  courier: "0550000033",
   blocked: "0550000099",
 };
 
