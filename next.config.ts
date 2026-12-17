@@ -9,6 +9,10 @@ const nextConfig: NextConfig = {
     ],
   },
   partialPrefetching: true,
+  // /admin has no page of its own. proxy.ts still sends signed-out visitors to the login.
+  async redirects() {
+    return [{ source: "/admin", destination: "/admin/dashboard", permanent: false }];
+  },
   turbopack: {
     rules: {
       "*.css": {

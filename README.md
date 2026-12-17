@@ -11,7 +11,7 @@ See [docs/ART_DIRECTION.md](docs/ART_DIRECTION.md) for the visual system.
 Full step-by-step guide: [docs/SETUP_SUPABASE.md](docs/SETUP_SUPABASE.md).
 
 1. **Supabase** (free): create a project at supabase.com.
-   - SQL Editor → run `supabase/migrations/0001_init.sql`, then `0002_algeria_cod.sql`, then `0003_admin.sql`, then `supabase/seed.sql` (demo catalogue).
+   - SQL Editor → run `supabase/migrations/0001_init.sql`, then `0002_algeria_cod.sql`, then `0003_admin.sql`, then `0004_advisor_fixes.sql`, then `supabase/seed.sql` (demo catalogue).
    - Set real delivery fees per wilaya in the `shipping_rates` table (the seeded ones are placeholders).
    - Authentication → Users → *Add user* (your admin email + password). Turn **off** public sign-ups
      (Authentication → Sign In / Providers) so nobody else can register.

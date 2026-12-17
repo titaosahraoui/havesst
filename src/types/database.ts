@@ -195,7 +195,6 @@ export type Database = {
       };
     };
     Functions: {
-      is_admin: { Args: Record<string, never>; Returns: boolean };
       set_order_status: { Args: { p_order_id: string; p_status: OrderStatus }; Returns: undefined };
       admin_dashboard: { Args: { p_days?: number }; Returns: DashboardStats };
       place_order: {
