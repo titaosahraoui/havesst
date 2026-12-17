@@ -2,8 +2,8 @@
 
 import { refresh, updateTag } from "next/cache";
 import { z } from "zod";
-import { dbError, type ActionResult } from "@/lib/admin/action-result";
-import { requireAdmin } from "@/lib/auth";
+import { OWNER_ONLY, dbError, type ActionResult } from "@/lib/admin/action-result";
+import { isOwner, requireAdmin } from "@/lib/auth";
 import { STORE_CONTACT_TAG } from "@/lib/store/contact";
 import { algerianPhone } from "@/lib/validations/checkout";
 
@@ -18,7 +18,7 @@ export type SettingsValues = z.input<typeof settingsSchema>;
 
 export async function saveSettings(values: SettingsValues): Promise<ActionResult> {
   const { supabase, profile } = await requireAdmin();
-  if (profile.role !== "admin") return { ok: false, error: "Only admins can change store settings." };
+  if (!isOwner(profile.role)) return OWNER_ONLY;
   const parsed = settingsSchema.safeParse(values);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid settings." };
   const v = parsed.data;
@@ -48,7 +48,7 @@ export type RateValues = z.infer<typeof rateSchema>;
 
 export async function saveShippingRates(rates: RateValues[]): Promise<ActionResult> {
   const { supabase, profile } = await requireAdmin();
-  if (profile.role !== "admin") return { ok: false, error: "Only admins can change delivery fees." };
+  if (!isOwner(profile.role)) return OWNER_ONLY;
   const parsed = z.array(rateSchema).min(1).max(69).safeParse(rates);
   if (!parsed.success) return { ok: false, error: "Fees must be 0 or more." };
 

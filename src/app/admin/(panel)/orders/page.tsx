@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Search, TriangleAlert } from "lucide-react";
+import { Download, Printer, Search, TriangleAlert } from "lucide-react";
 import { PageHeader } from "@/components/admin/page-header";
 import { Pagination } from "@/components/admin/pagination";
 import { StatusPill } from "@/components/admin/status-badge";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ORDER_STATUSES, callOutcomeMeta, formatDateTime, notificationMeta, orderStatusMeta, riskFlagMeta } from "@/lib/admin/labels";
-import { cleanSearch, pageParam } from "@/lib/admin/search";
+import { filterQuery, orderFilters, orderSearchOr } from "@/lib/admin/order-filters";
+import { pageParam } from "@/lib/admin/search";
 import { createClient } from "@/lib/supabase/server";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
-import type { OrderStatus } from "@/types/database";
 
 export const metadata: Metadata = { title: "Orders" };
 
@@ -19,8 +19,7 @@ const PAGE_SIZE = 25;
 
 export default async function AdminOrdersPage({ searchParams }: PageProps<"/admin/orders">) {
   const params = await searchParams;
-  const status = ORDER_STATUSES.includes(params.status as OrderStatus) ? (params.status as OrderStatus) : null;
-  const q = cleanSearch(params.q);
+  const { status, q } = orderFilters(params);
   const page = pageParam(params.page);
   const supabase = await createClient();
 
@@ -30,7 +29,7 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
     .order("created_at", { ascending: false })
     .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
   if (status) query = query.eq("status", status);
-  if (q) query = query.or(`reference.ilike.%${q}%,customer_name.ilike.%${q}%,customer_phone.ilike.%${q}%`);
+  if (q) query = query.or(orderSearchOr(q));
 
   const [{ data: orders, count, error }, ...statusCounts] = await Promise.all([
     query,
@@ -50,7 +49,20 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
 
   return (
     <>
-      <PageHeader title="Orders" description="Cash-on-delivery orders. Call new customers to confirm, then move each order along." />
+      <PageHeader title="Orders" description="Cash-on-delivery orders. Call new customers to confirm, then move each order along.">
+        <div className="flex flex-wrap gap-2">
+          <a href={`/admin/export/orders${filterQuery(status, q)}`} className="inline-flex h-9 items-center gap-2 rounded-full border bg-white px-4 text-sm font-medium hover:bg-muted">
+            <Download className="size-4" /> Export CSV
+          </a>
+          <Link
+            href={`/admin/print/slips${filterQuery(status ?? "confirmed", q)}`}
+            className="inline-flex h-9 items-center gap-2 rounded-full border bg-white px-4 text-sm font-medium hover:bg-muted"
+            title={status ? `Slips for ${orderStatusMeta[status].label.toLowerCase()} orders` : "Slips for confirmed orders"}
+          >
+            <Printer className="size-4" /> Print slips{status ? "" : " (confirmed)"}
+          </Link>
+        </div>
+      </PageHeader>
 
       <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
         <nav className="flex flex-wrap gap-1.5" aria-label="Filter by status">

@@ -10,6 +10,7 @@ import {
   Settings,
   ShoppingCart,
   Tags,
+  UserCog,
   Users,
 } from "lucide-react";
 import {
@@ -24,6 +25,7 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { Wordmark } from "@/components/storefront/wordmark";
+import type { AppRole } from "@/types/database";
 
 const sections = [
   {
@@ -33,8 +35,8 @@ const sections = [
   {
     label: "Catalogue",
     items: [
-      { href: "/admin/products", label: "Products", icon: Package },
-      { href: "/admin/categories", label: "Categories", icon: Tags },
+      { href: "/admin/products", label: "Products", icon: Package, ownerOnly: true },
+      { href: "/admin/categories", label: "Categories", icon: Tags, ownerOnly: true },
       { href: "/admin/inventory", label: "Inventory", icon: Boxes },
     ],
   },
@@ -47,13 +49,17 @@ const sections = [
   },
   {
     label: "Store",
-    items: [{ href: "/admin/settings", label: "Settings", icon: Settings }],
+    items: [
+      { href: "/admin/settings", label: "Settings", icon: Settings, ownerOnly: true },
+      { href: "/admin/team", label: "Team", icon: UserCog, ownerOnly: true },
+    ],
   },
 ];
 
 // The menu is static; only the active highlight depends on the URL, so it streams
 // in under <Suspense> (required for dynamic routes with Cache Components).
-export function AdminSidebar() {
+// role: links staff can't use are hidden (the pages and database refuse them anyway).
+export function AdminSidebar({ role = "staff" }: { role?: AppRole }) {
   return (
     <Sidebar>
       <SidebarHeader className="px-4 py-6 text-hv-green">
@@ -62,20 +68,23 @@ export function AdminSidebar() {
         </Link>
       </SidebarHeader>
       <SidebarContent>
-        <Suspense fallback={<SidebarNav pathname="" />}>
-          <ActiveSidebarNav />
+        <Suspense fallback={<SidebarNav pathname="" role={role} />}>
+          <ActiveSidebarNav role={role} />
         </Suspense>
       </SidebarContent>
     </Sidebar>
   );
 }
 
-function ActiveSidebarNav() {
-  return <SidebarNav pathname={usePathname()} />;
+function ActiveSidebarNav({ role }: { role: AppRole }) {
+  return <SidebarNav pathname={usePathname()} role={role} />;
 }
 
-function SidebarNav({ pathname }: { pathname: string }) {
-  return sections.map((section) => (
+function SidebarNav({ pathname, role }: { pathname: string; role: AppRole }) {
+  const visible = sections
+    .map((section) => ({ ...section, items: section.items.filter((item) => role === "admin" || !("ownerOnly" in item && item.ownerOnly)) }))
+    .filter((section) => section.items.length);
+  return visible.map((section) => (
     <SidebarGroup key={section.label}>
       <SidebarGroupLabel className="type-eyebrow text-[0.6rem]">{section.label}</SidebarGroupLabel>
       <SidebarGroupContent>

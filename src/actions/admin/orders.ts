@@ -2,9 +2,9 @@
 
 import { refresh } from "next/cache";
 import { z } from "zod";
-import { dbError, type ActionResult } from "@/lib/admin/action-result";
+import { dbError, type ActionResult, OWNER_ONLY } from "@/lib/admin/action-result";
 import { CALL_OUTCOMES, ORDER_STATUSES } from "@/lib/admin/labels";
-import { requireAdmin } from "@/lib/auth";
+import { isOwner, requireAdmin } from "@/lib/auth";
 import { sendOrderNotification } from "@/lib/email/send-order-notification";
 import { algerianPhone } from "@/lib/validations/checkout";
 import type { CallOutcome, OrderStatus } from "@/types/database";
@@ -79,7 +79,8 @@ export async function blockPhone(phone: string, reason: string): Promise<ActionR
 }
 
 export async function unblockPhone(phone: string): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase, profile } = await requireAdmin();
+  if (!isOwner(profile.role)) return OWNER_ONLY;
   const parsed = algerianPhone.safeParse(phone);
   if (!parsed.success) return { ok: false, error: "Invalid phone number." };
 

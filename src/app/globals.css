@@ -183,3 +183,20 @@
     scroll-behavior: auto;
   }
 }
+
+/* Delivery slips (/admin/print/slips): two A4 slips per page. */
+@media print {
+  @page {
+    size: A4;
+    margin: 8mm;
+  }
+  .slip {
+    margin-bottom: 6mm;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .slip:nth-of-type(2n) {
+    break-after: page;
+    margin-bottom: 0;
+  }
+}

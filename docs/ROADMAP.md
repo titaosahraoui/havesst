@@ -33,13 +33,19 @@ nothing and stock is tied up.
 - Limits: 10 lookups per visitor per 15 min, 8 per order number per hour.
 - Database: migration `0007_tracking_whatsapp.sql`.
 
-## Phase 3: Admin extras
+## Phase 3: Admin extras ✅
 
-- **Export orders to CSV** (current filter), for the courier or accounting.
-- **Print delivery slips**: one A6/A4 page per order with the COD amount, address and
-  phone; print several at once from the orders list.
-- **Staff accounts with limited access**: staff handle orders and calls; only admins
-  change products, prices, delivery fees and settings (enforced in the database).
+- **Export orders to CSV** (current filter and search), for the courier or accounting.
+  Semicolon-separated with a UTF-8 BOM so Excel opens it with Arabic names intact.
+- **Print delivery slips**: two per A4 page with the COD amount, address, phone and
+  contents. "Print slips" on the orders list (confirmed orders by default, or the
+  current status filter) and "Print slip" on each order.
+- **Team page** (admin only): add people with a first password, change roles, remove access.
+- **Two roles, enforced in the database** (migration `0008_staff_permissions.sql`):
+  - admin: everything.
+  - staff: orders (status, calls, notes, blocking numbers), customers, stock levels,
+    CSV and slips. No products, prices, photos, categories, delivery fees, settings
+    or team; can't unblock numbers or delete orders.
 
 ## Phase 4: Search and sharing
 

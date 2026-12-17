@@ -2,8 +2,8 @@
 
 import { refresh } from "next/cache";
 import { z } from "zod";
-import { dbError, type ActionResult } from "@/lib/admin/action-result";
-import { requireAdmin } from "@/lib/auth";
+import { dbError, type ActionResult, OWNER_ONLY } from "@/lib/admin/action-result";
+import { isOwner, requireAdmin } from "@/lib/auth";
 import { skuPart } from "@/lib/slug";
 import { toCents } from "@/lib/money";
 import {
@@ -25,7 +25,8 @@ function invalid(error: z.ZodError): ActionResult<never> {
 // ---------------------------------------------------------------- products
 
 export async function saveProduct(id: string | null, values: ProductFormValues): Promise<ActionResult<{ id: string }>> {
-  const { supabase } = await requireAdmin();
+  const { supabase, profile } = await requireAdmin();
+  if (!isOwner(profile.role)) return OWNER_ONLY;
   const parsed = productFormSchema.safeParse(values);
   if (!parsed.success) return invalid(parsed.error);
   if (id && !uuid.safeParse(id).success) return { ok: false, error: "Invalid product." };
@@ -54,7 +55,8 @@ export async function saveProduct(id: string | null, values: ProductFormValues):
 }
 
 export async function deleteProduct(id: string): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase, profile } = await requireAdmin();
+  if (!isOwner(profile.role)) return OWNER_ONLY;
   if (!uuid.safeParse(id).success) return { ok: false, error: "Invalid product." };
 
   const { data: images } = await supabase.from("product_images").select("storage_path").eq("product_id", id);
@@ -69,7 +71,8 @@ export async function deleteProduct(id: string): Promise<ActionResult> {
 // ---------------------------------------------------------------- variants
 
 export async function saveVariant(productId: string, variantId: string | null, values: VariantFormValues): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase, profile } = await requireAdmin();
+  if (!isOwner(profile.role)) return OWNER_ONLY;
   const parsed = variantFormSchema.safeParse(values);
   if (!parsed.success) return invalid(parsed.error);
   if (!uuid.safeParse(productId).success) return { ok: false, error: "Invalid product." };
@@ -94,7 +97,8 @@ export async function saveVariant(productId: string, variantId: string | null, v
 }
 
 export async function addColourway(productId: string, values: ColourwayValues): Promise<ActionResult<{ created: number }>> {
-  const { supabase } = await requireAdmin();
+  const { supabase, profile } = await requireAdmin();
+  if (!isOwner(profile.role)) return OWNER_ONLY;
   const parsed = colourwaySchema.safeParse(values);
   if (!parsed.success) return invalid(parsed.error);
   if (!uuid.safeParse(productId).success) return { ok: false, error: "Invalid product." };
@@ -125,7 +129,8 @@ export async function addColourway(productId: string, values: ColourwayValues): 
 }
 
 export async function deleteVariant(variantId: string): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase, profile } = await requireAdmin();
+  if (!isOwner(profile.role)) return OWNER_ONLY;
   if (!uuid.safeParse(variantId).success) return { ok: false, error: "Invalid variant." };
   // Past orders keep their snapshot (order_items.variant_id becomes null).
   const { error } = await supabase.from("product_variants").delete().eq("id", variantId);
@@ -155,7 +160,8 @@ const imageSchema = z.object({
 });
 
 export async function addProductImages(productId: string, images: z.infer<typeof imageSchema>[]): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase, profile } = await requireAdmin();
+  if (!isOwner(profile.role)) return OWNER_ONLY;
   const parsed = z.array(imageSchema).min(1).max(20).safeParse(images);
   if (!parsed.success || !uuid.safeParse(productId).success) return { ok: false, error: "Invalid image upload." };
   if (parsed.data.some((i) => !i.storage_path.startsWith(`${productId}/`))) return { ok: false, error: "Invalid image path." };
@@ -178,7 +184,8 @@ export async function addProductImages(productId: string, images: z.infer<typeof
 }
 
 export async function updateProductImage(imageId: string, values: { alt: string; color_name: string | null }): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase, profile } = await requireAdmin();
+  if (!isOwner(profile.role)) return OWNER_ONLY;
   const parsed = imageSchema.pick({ alt: true, color_name: true }).safeParse(values);
   if (!parsed.success || !uuid.safeParse(imageId).success) return { ok: false, error: "Invalid image." };
   const { error } = await supabase.from("product_images").update(parsed.data).eq("id", imageId);
@@ -188,7 +195,8 @@ export async function updateProductImage(imageId: string, values: { alt: string;
 }
 
 export async function reorderProductImages(productId: string, orderedIds: string[]): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase, profile } = await requireAdmin();
+  if (!isOwner(profile.role)) return OWNER_ONLY;
   const parsed = z.array(uuid).max(100).safeParse(orderedIds);
   if (!parsed.success || !uuid.safeParse(productId).success) return { ok: false, error: "Invalid order." };
   const results = await Promise.all(
@@ -201,7 +209,8 @@ export async function reorderProductImages(productId: string, orderedIds: string
 }
 
 export async function deleteProductImage(imageId: string): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase, profile } = await requireAdmin();
+  if (!isOwner(profile.role)) return OWNER_ONLY;
   if (!uuid.safeParse(imageId).success) return { ok: false, error: "Invalid image." };
   const { data: img, error } = await supabase.from("product_images").delete().eq("id", imageId).select("storage_path").single();
   if (error) return { ok: false, error: dbError(error) };

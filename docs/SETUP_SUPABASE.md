@@ -7,7 +7,7 @@ You will:
 
 1. Create the Supabase project
 2. Copy its keys into `.env.local`
-3. Create the database (8 SQL files)
+3. Create the database (9 SQL files)
 4. Create your admin login
 5. Lock sign-ups
 6. Sign in to the admin
@@ -55,7 +55,7 @@ You will:
 
 ## 3. Create the database
 
-You'll run 8 files, **in this order**, in the **SQL Editor** (left sidebar).
+You'll run 9 files, **in this order**, in the **SQL Editor** (left sidebar).
 For each file:
 
 1. Open it in your code editor, select all, copy.
@@ -71,7 +71,8 @@ For each file:
 | 5 | `supabase/migrations/0005_returned_status.sql` | "Returned" order status |
 | 6 | `supabase/migrations/0006_fake_orders.sql` | Call log, risk flags, blocked phone numbers |
 | 7 | `supabase/migrations/0007_tracking_whatsapp.sql` | Order tracking limits, WhatsApp number |
-| 8 | `supabase/seed.sql` | The demo catalogue: 3 categories, 6 products |
+| 8 | `supabase/migrations/0008_staff_permissions.sql` | Admin vs staff rights |
+| 9 | `supabase/seed.sql` | The demo catalogue: 3 categories, 6 products |
 
 > **If a file shows an error, stop.** Don't run it again and don't run the next one.
 > Copy the error message and send it to me. Re-running a file that half-worked

@@ -171,12 +171,13 @@ export function CallLogger({ orderId }: { orderId: string }) {
   );
 }
 
-export function BlockPhoneButton({ phone, blocked }: { phone: string; blocked: boolean }) {
+export function BlockPhoneButton({ phone, blocked, canUnblock = true }: { phone: string; blocked: boolean; canUnblock?: boolean }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [pending, start] = useTransition();
 
   if (blocked) {
+    if (!canUnblock) return <p className="text-xs text-muted-foreground">Only the store admin can unblock this number.</p>;
     return (
       <Button
         variant="outline"

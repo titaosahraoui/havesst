@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Ban, Phone, TriangleAlert } from "lucide-react";
+import { ArrowLeft, Ban, Phone, Printer, TriangleAlert } from "lucide-react";
 import {
   BlockPhoneButton,
   CallLogger,
@@ -21,7 +21,7 @@ import {
   riskFlagMeta,
 } from "@/lib/admin/labels";
 import { formatMoney } from "@/lib/money";
-import { createClient } from "@/lib/supabase/server";
+import { isOwner, requireAdmin } from "@/lib/auth";
 import type { OrderItem } from "@/types/database";
 
 export const metadata: Metadata = { title: "Order" };
@@ -30,7 +30,7 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
 
-  const supabase = await createClient();
+  const { supabase, profile } = await requireAdmin();
   const { data: order } = await supabase.from("orders").select("*, order_items(*)").eq("id", id).maybeSingle();
   if (!order) notFound();
 
@@ -59,7 +59,12 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
           </div>
           <p className="mt-1 text-sm text-muted-foreground">{formatDateTime(order.created_at)} · {status.hint}</p>
         </div>
-        <OrderActions orderId={order.id} status={order.status} />
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href={`/admin/print/slips?ids=${order.id}`} className="inline-flex h-9 items-center gap-2 rounded-full border bg-white px-4 text-sm font-medium hover:bg-muted">
+            <Printer className="size-4" /> Print slip
+          </Link>
+          <OrderActions orderId={order.id} status={order.status} />
+        </div>
       </div>
 
       {blocked || order.risk_flags.length > 0 ? (
@@ -153,7 +158,7 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
               ) : (
                 <p className="text-muted-foreground">First order from this number</p>
               )}
-              <BlockPhoneButton phone={order.customer_phone} blocked={Boolean(blocked)} />
+              <BlockPhoneButton phone={order.customer_phone} blocked={Boolean(blocked)} canUnblock={isOwner(profile.role)} />
             </CardContent>
           </Card>
 
