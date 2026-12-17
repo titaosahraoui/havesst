@@ -59,6 +59,16 @@ locks + decrements stock, snapshots name/price into `order_items`, one transacti
 **after** the response, `sendOrderNotification()` emails you via Resend and records `sent` / `failed` on the
 order, so a failed email never loses an order and can be retried.
 
+**Customer emails** (`emails/customer-order.tsx`, `sendCustomerEmail()`), only when the customer typed an
+email at checkout (it's optional):
+- "We received your order", right after checkout;
+- "Your order is confirmed", when the team marks the order **Confirmed**.
+
+They never block or fail an order. Replies go to the store's contact email (Settings).
+**They need a verified sending domain in Resend**: until then Resend only delivers to your own Resend
+account address, so customers won't receive them. Verify the domain, then set `EMAIL_FROM`, e.g.
+`HOVEST <orders@yourdomain.com>`.
+
 ## Security rules
 
 - `SUPABASE_SECRET_KEY` and `RESEND_API_KEY` are only read in `server-only` modules.

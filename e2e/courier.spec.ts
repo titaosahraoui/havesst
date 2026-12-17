@@ -4,7 +4,7 @@ import { placeOrder, signIn } from "./helpers";
 
 // Uses the fake "Test courier" (COURIER_TEST_MODE=true): no real courier is called.
 test("a confirmed order is sent to a courier and the customer sees the tracking", async ({ page }) => {
-  const ref = await placeOrder(page, phones.courier, "E2E Courier");
+  const ref = await placeOrder(page, phones.courier, "E2E Courier", "e2e-buyer@example.test");
   expect(ref).toMatch(/^HV-\d{6}$/);
 
   await signIn(page, users.admin);

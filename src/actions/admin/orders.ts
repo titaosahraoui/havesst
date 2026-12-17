@@ -1,10 +1,12 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
 import { dbError, type ActionResult, OWNER_ONLY } from "@/lib/admin/action-result";
 import { CALL_OUTCOMES, ORDER_STATUSES } from "@/lib/admin/labels";
 import { isOwner, requireAdmin } from "@/lib/auth";
+import { sendCustomerEmail } from "@/lib/email/send-customer-email";
 import { sendOrderNotification } from "@/lib/email/send-order-notification";
 import { algerianPhone } from "@/lib/validations/checkout";
 import type { CallOutcome, OrderStatus } from "@/types/database";
@@ -18,6 +20,8 @@ export async function updateOrderStatus(orderId: string, status: OrderStatus): P
 
   const { error } = await supabase.rpc("set_order_status", { p_order_id: orderId, p_status: status });
   if (error) return { ok: false, error: dbError(error) };
+  // Tell the customer, after the response so the admin isn't kept waiting.
+  if (status === "confirmed") after(() => sendCustomerEmail(orderId, "confirmed"));
   refresh();
   return { ok: true };
 }

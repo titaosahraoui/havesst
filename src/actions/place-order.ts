@@ -2,6 +2,7 @@
 
 import { after } from "next/server";
 import { findCommune } from "@/lib/algeria/communes.server";
+import { sendCustomerEmail } from "@/lib/email/send-customer-email";
 import { sendOrderNotification } from "@/lib/email/send-order-notification";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { checkoutSchema, type CheckoutInput } from "@/lib/validations/checkout";
@@ -72,6 +73,7 @@ export async function placeOrder(input: CheckoutInput): Promise<PlaceOrderResult
     } catch (e) {
       console.error("Order notification failed", new_order_id, e);
     }
+    await sendCustomerEmail(new_order_id, "received");
   });
 
   return { ok: true, reference: new_reference, totalCents: new_total_cents };
