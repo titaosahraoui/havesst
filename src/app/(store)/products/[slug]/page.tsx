@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { ProductView, type ProductViewData } from "@/components/products/product-view";
 import { Skeleton } from "@/components/ui/skeleton";
 import { productImageUrl } from "@/lib/images";
+import { getStoreContact } from "@/lib/store/contact";
 import { createClient } from "@/lib/supabase/server";
 
 export default function ProductPage({ params }: PageProps<"/products/[slug]">) {
@@ -61,7 +62,8 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
       .map((i) => ({ url: productImageUrl(i.storage_path), alt: i.alt, color: i.color_name })),
   };
 
-  return <ProductView product={data} />;
+  const { whatsappUrl } = await getStoreContact();
+  return <ProductView product={data} whatsappUrl={whatsappUrl} />;
 }
 
 function ProductSkeleton() {

@@ -1,9 +1,10 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, updateTag } from "next/cache";
 import { z } from "zod";
 import { dbError, type ActionResult } from "@/lib/admin/action-result";
 import { requireAdmin } from "@/lib/auth";
+import { STORE_CONTACT_TAG } from "@/lib/store/contact";
 import { algerianPhone } from "@/lib/validations/checkout";
 
 const settingsSchema = z.object({
@@ -11,6 +12,7 @@ const settingsSchema = z.object({
   notification_email: z.email("Enter a valid email").or(z.literal("")),
   contact_email: z.email("Enter a valid email").or(z.literal("")),
   contact_phone: algerianPhone.or(z.literal("")),
+  whatsapp_phone: algerianPhone.or(z.literal("")),
 });
 export type SettingsValues = z.input<typeof settingsSchema>;
 
@@ -27,9 +29,11 @@ export async function saveSettings(values: SettingsValues): Promise<ActionResult
       notification_email: v.notification_email || null,
       contact_email: v.contact_email || null,
       contact_phone: v.contact_phone || null,
+      whatsapp_phone: v.whatsapp_phone || null,
     })
     .eq("id", 1);
   if (error) return { ok: false, error: dbError(error) };
+  updateTag(STORE_CONTACT_TAG); // storefront WhatsApp links
   refresh();
   return { ok: true };
 }

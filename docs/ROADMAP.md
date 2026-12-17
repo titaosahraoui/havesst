@@ -24,12 +24,14 @@ nothing and stock is tied up.
   and the number is flagged `previous_refusal` on its next order.
 - Database: migrations `0005_returned_status.sql` and `0006_fake_orders.sql`.
 
-## Phase 2: Customer follow-up
+## Phase 2: Customer follow-up ✅
 
 - **Track my order** page: order reference + phone number → status and timeline.
   No login. Rate-limited so it can't be used to guess orders.
-- **WhatsApp button** on product, checkout-success and tracking pages
-  (store WhatsApp number set in admin Settings).
+- **WhatsApp button** on product, checkout-success and tracking pages and in the footer
+  (store WhatsApp number set in admin Settings; hidden while empty).
+- Limits: 10 lookups per visitor per 15 min, 8 per order number per hour.
+- Database: migration `0007_tracking_whatsapp.sql`.
 
 ## Phase 3: Admin extras
 

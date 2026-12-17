@@ -23,7 +23,7 @@ export type ProductViewData = {
   images: { url: string; alt: string; color: string | null }[];
 };
 
-export function ProductView({ product }: { product: ProductViewData }) {
+export function ProductView({ product, whatsappUrl }: { product: ProductViewData; whatsappUrl?: string | null }) {
   const router = useRouter();
   const colours = useMemo(() => {
     const seen = new Map<string, string | null>();
@@ -158,6 +158,16 @@ export function ProductView({ product }: { product: ProductViewData }) {
           {selected?.stock === 0 ? "Sold out" : "Add to bag"}
         </Button>
         <p className="mt-3 text-center text-sm text-muted-foreground">Cash on delivery · Delivery to all 69 wilayas</p>
+        {whatsappUrl ? (
+          <a
+            href={`${whatsappUrl}?text=${encodeURIComponent(`Hello, I have a question about the ${product.name}${selected?.color ? ` (${[selected.color, selected.size].filter(Boolean).join(" / ")})` : ""}.`)}`}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-2 block text-center text-sm font-medium text-[#128C7E] underline-offset-4 hover:underline"
+          >
+            Questions about size or colour? Ask us on WhatsApp
+          </a>
+        ) : null}
 
         {product.description ? <p className="mt-10 leading-relaxed text-muted-foreground">{product.description}</p> : null}
         {product.details.length ? (

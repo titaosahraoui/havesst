@@ -57,6 +57,11 @@ export function StoreSettingsForm({ initial, currency }: { initial: SettingsValu
           <Input id="contact_phone" type="tel" placeholder="0550 12 34 56" {...field("contact_phone")} />
         </div>
         <div className="space-y-2">
+          <Label htmlFor="whatsapp_phone">WhatsApp number</Label>
+          <Input id="whatsapp_phone" type="tel" placeholder="0550 12 34 56" {...field("whatsapp_phone")} />
+          <p className="text-xs text-muted-foreground">Shows a WhatsApp button on product, order and tracking pages. Leave empty to hide it.</p>
+        </div>
+        <div className="space-y-2">
           <Label htmlFor="contact_email">Customer service email</Label>
           <Input id="contact_email" type="email" {...field("contact_email")} />
         </div>

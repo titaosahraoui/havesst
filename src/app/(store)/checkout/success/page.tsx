@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { WhatsAppLink } from "@/components/storefront/whatsapp-link";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/money";
 
@@ -14,8 +15,24 @@ export default function SuccessPage({ searchParams }: PageProps<"/checkout/succe
       <Suspense>
         <Summary searchParams={searchParams} />
       </Suspense>
-      <Button nativeButton={false} render={<Link href="/products" />} className="mt-10 h-12 rounded-full px-8">Continue shopping</Button>
+      <div className="mt-10 flex flex-wrap justify-center gap-3">
+        <Suspense fallback={<Button nativeButton={false} variant="outline" render={<Link href="/track" />} className="h-12 rounded-full px-8">Track my order</Button>}>
+          <TrackButton searchParams={searchParams} />
+        </Suspense>
+        <Button nativeButton={false} render={<Link href="/products" />} className="h-12 rounded-full px-8">Continue shopping</Button>
+      </div>
+      <WhatsAppLink className="mt-6" label="Questions? Message us on WhatsApp" />
     </div>
+  );
+}
+
+async function TrackButton({ searchParams }: Pick<PageProps<"/checkout/success">, "searchParams">) {
+  const { ref } = await searchParams;
+  const href = typeof ref === "string" && /^HV-\d{6}$/.test(ref) ? `/track?ref=${ref}` : "/track";
+  return (
+    <Button nativeButton={false} variant="outline" render={<Link href={href} />} className="h-12 rounded-full px-8">
+      Track my order
+    </Button>
   );
 }
 

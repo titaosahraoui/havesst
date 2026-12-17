@@ -39,6 +39,7 @@ export type StoreSettings = {
   notification_email: string | null;
   contact_email: string | null;
   contact_phone: string | null;
+  whatsapp_phone: string | null;
   currency: string;
   updated_at: string;
 };
@@ -220,6 +221,7 @@ export type Database = {
     };
     Functions: {
       set_order_status: { Args: { p_order_id: string; p_status: OrderStatus }; Returns: undefined };
+      hit_rate_limit: { Args: { p_key: string; p_max: number; p_window: string }; Returns: boolean };
       admin_dashboard: { Args: { p_days?: number }; Returns: DashboardStats };
       place_order: {
         Args: { p_customer: CheckoutCustomerPayload; p_items: CheckoutItemPayload[] };

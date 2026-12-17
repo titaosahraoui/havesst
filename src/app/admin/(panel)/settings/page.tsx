@@ -35,6 +35,7 @@ export default async function AdminSettingsPage() {
           notification_email: settings?.notification_email ?? "",
           contact_email: settings?.contact_email ?? "",
           contact_phone: settings?.contact_phone ?? "",
+          whatsapp_phone: settings?.whatsapp_phone ?? "",
         }}
         currency={settings?.currency ?? "DZD"}
       />
