@@ -1,6 +1,7 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, updateTag } from "next/cache";
+import { CATALOG_TAG } from "@/lib/store/catalog";
 import { z } from "zod";
 import { dbError, type ActionResult, OWNER_ONLY } from "@/lib/admin/action-result";
 import { isOwner, requireAdmin } from "@/lib/auth";
@@ -50,6 +51,7 @@ export async function saveProduct(id: string | null, values: ProductFormValues):
     : await supabase.from("products").insert(row).select("id").single();
 
   if (error || !data) return { ok: false, error: dbError(error) };
+  updateTag(CATALOG_TAG); // sitemap + page titles
   refresh();
   return { ok: true, data: { id: data.id } };
 }
@@ -92,6 +94,7 @@ export async function saveVariant(productId: string, variantId: string | null, v
     ? await supabase.from("product_variants").update(row).eq("id", variantId).eq("product_id", productId)
     : await supabase.from("product_variants").insert(row);
   if (error) return { ok: false, error: dbError(error) };
+  updateTag(CATALOG_TAG); // sitemap + page titles
   refresh();
   return { ok: true };
 }
@@ -124,6 +127,7 @@ export async function addColourway(productId: string, values: ColourwayValues): 
   }));
   const { error } = await supabase.from("product_variants").insert(rows);
   if (error) return { ok: false, error: dbError(error) };
+  updateTag(CATALOG_TAG); // sitemap + page titles
   refresh();
   return { ok: true, data: { created: rows.length } };
 }
@@ -135,6 +139,7 @@ export async function deleteVariant(variantId: string): Promise<ActionResult> {
   // Past orders keep their snapshot (order_items.variant_id becomes null).
   const { error } = await supabase.from("product_variants").delete().eq("id", variantId);
   if (error) return { ok: false, error: dbError(error) };
+  updateTag(CATALOG_TAG); // sitemap + page titles
   refresh();
   return { ok: true };
 }
@@ -145,6 +150,7 @@ export async function updateStock(variantId: string, stock: number): Promise<Act
   if (!parsed.success) return { ok: false, error: "Stock must be a whole number, 0 or more." };
   const { error } = await supabase.from("product_variants").update({ stock }).eq("id", variantId);
   if (error) return { ok: false, error: dbError(error) };
+  updateTag(CATALOG_TAG); // sitemap + page titles
   refresh();
   return { ok: true };
 }
@@ -179,6 +185,7 @@ export async function addProductImages(productId: string, images: z.infer<typeof
     .from("product_images")
     .insert(parsed.data.map((img, i) => ({ ...img, product_id: productId, sort_order: base + i })));
   if (error) return { ok: false, error: dbError(error) };
+  updateTag(CATALOG_TAG); // sitemap + page titles
   refresh();
   return { ok: true };
 }
@@ -190,6 +197,7 @@ export async function updateProductImage(imageId: string, values: { alt: string;
   if (!parsed.success || !uuid.safeParse(imageId).success) return { ok: false, error: "Invalid image." };
   const { error } = await supabase.from("product_images").update(parsed.data).eq("id", imageId);
   if (error) return { ok: false, error: dbError(error) };
+  updateTag(CATALOG_TAG); // sitemap + page titles
   refresh();
   return { ok: true };
 }
@@ -204,6 +212,7 @@ export async function reorderProductImages(productId: string, orderedIds: string
   );
   const failed = results.find((r) => r.error);
   if (failed) return { ok: false, error: dbError(failed.error) };
+  updateTag(CATALOG_TAG); // sitemap + page titles
   refresh();
   return { ok: true };
 }
@@ -217,6 +226,7 @@ export async function deleteProductImage(imageId: string): Promise<ActionResult>
   if (img && !img.storage_path.startsWith("/") && !img.storage_path.startsWith("http")) {
     await supabase.storage.from(BUCKET).remove([img.storage_path]);
   }
+  updateTag(CATALOG_TAG); // sitemap + page titles
   refresh();
   return { ok: true };
 }

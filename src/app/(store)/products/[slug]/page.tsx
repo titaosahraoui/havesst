@@ -1,11 +1,32 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { ProductView, type ProductViewData } from "@/components/products/product-view";
 import { Skeleton } from "@/components/ui/skeleton";
 import { productImageUrl } from "@/lib/images";
+import { getSeoProduct, siteUrl, snippet } from "@/lib/store/catalog";
 import { getStoreContact } from "@/lib/store/contact";
 import { createClient } from "@/lib/supabase/server";
+
+export async function generateMetadata({ params }: PageProps<"/products/[slug]">): Promise<Metadata> {
+  const { slug } = await params;
+  const product = await getSeoProduct(slug);
+  if (!product) return { title: "Product not found", robots: { index: false } };
+  const description = snippet(product.description) || `${product.name} by HOVEST. Cash on delivery to all 69 wilayas.`;
+  return {
+    title: product.name,
+    description,
+    alternates: { canonical: `/products/${product.slug}` },
+    openGraph: {
+      type: "website",
+      title: `${product.name} | HOVEST`,
+      description,
+      url: `/products/${product.slug}`,
+      images: product.image ? [{ url: product.image, alt: product.imageAlt ?? product.name }] : undefined,
+    },
+  };
+}
 
 export default function ProductPage({ params }: PageProps<"/products/[slug]">) {
   return (
@@ -63,7 +84,46 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
   };
 
   const { whatsappUrl } = await getStoreContact();
-  return <ProductView product={data} whatsappUrl={whatsappUrl} />;
+  return (
+    <>
+      <ProductJsonLd product={data} />
+      <ProductView product={data} whatsappUrl={whatsappUrl} />
+    </>
+  );
+}
+
+// Google rich results: name, photos, price range in DZD, in stock or not.
+function ProductJsonLd({ product }: { product: ProductViewData }) {
+  const prices = product.variants.map((v) => v.priceCents);
+  const low = Math.min(product.priceCents, ...prices) / 100;
+  const high = Math.max(product.priceCents, ...prices) / 100;
+  const inStock = product.variants.some((v) => v.stock > 0);
+  const url = siteUrl(`/products/${product.slug}`);
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.name,
+    description: product.description ?? undefined,
+    image: product.images.slice(0, 6).map((i) => (i.url.startsWith("http") ? i.url : siteUrl(i.url))),
+    brand: { "@type": "Brand", name: "HOVEST" },
+    url,
+    offers: {
+      "@type": "AggregateOffer",
+      priceCurrency: "DZD",
+      lowPrice: low,
+      highPrice: high,
+      offerCount: product.variants.length || 1,
+      availability: inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+      url,
+    },
+  };
+  return (
+    <script
+      type="application/ld+json"
+      // Escaping "<" keeps product text from closing the script tag.
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
+    />
+  );
 }
 
 function ProductSkeleton() {

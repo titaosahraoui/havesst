@@ -47,12 +47,19 @@ nothing and stock is tied up.
     CSV and slips. No products, prices, photos, categories, delivery fees, settings
     or team; can't unblock numbers or delete orders.
 
-## Phase 4: Search and sharing
+## Phase 4: Search and sharing ✅
 
-- `sitemap.xml` and `robots.txt`.
-- Product structured data (Google rich results: price in DZD, availability).
-- Link previews (Open Graph images) for products and categories.
-- Image loading fix (`loading="eager"` / priority on above-the-fold photos).
+- `sitemap.xml` (home, shop, categories, products with photos, tracking) and
+  `robots.txt` (keeps `/admin`, `/cart`, `/checkout` out of search).
+- Product structured data for Google rich results: photos, brand, price range in DZD,
+  in stock or not. Store details (`OnlineStore`) on the home page.
+- Titles, descriptions, canonical URLs and link previews (Open Graph) for products,
+  categories and the shop. Bag and checkout are `noindex`.
+- Product photo above the fold and the home hero poster are preloaded.
+- Product and category edits refresh the sitemap and titles at once (`catalog` cache tag).
+- **At launch:** set `NEXT_PUBLIC_SITE_URL` in Vercel to the real domain, or every
+  sitemap and preview link points at localhost. Then submit the sitemap in Google
+  Search Console.
 
 ## Phase 5: Automated checkout test
 

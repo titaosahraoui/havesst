@@ -6,6 +6,7 @@ import { TrackForm } from "@/components/track/track-form";
 export const metadata: Metadata = {
   title: "Track my order",
   description: "Check the status of your HOVEST order with your order number and phone.",
+  alternates: { canonical: "/track" },
 };
 
 export default function TrackPage({ searchParams }: PageProps<"/track">) {

@@ -73,7 +73,7 @@ export function ProductView({ product, whatsappUrl }: { product: ProductViewData
             className="overflow-hidden rounded-[2rem] bg-hv-studio"
           >
             {gallery[0] ? (
-              <Image src={gallery[0].url} alt={gallery[0].alt} width={1200} height={1600} priority sizes="(min-width: 768px) 50vw, 100vw" className="aspect-[3/4] w-full object-cover" />
+              <Image src={gallery[0].url} alt={gallery[0].alt} width={1200} height={1600} preload fetchPriority="high" sizes="(min-width: 768px) 50vw, 100vw" className="aspect-[3/4] w-full object-cover" />
             ) : (
               <div className="aspect-[3/4]" />
             )}

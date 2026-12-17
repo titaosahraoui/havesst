@@ -2,7 +2,11 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ProductGrid, ProductGridSkeleton } from "@/components/products/product-grid";
 
-export const metadata: Metadata = { title: "Shop" };
+export const metadata: Metadata = {
+  title: "Shop",
+  description: "All HOVEST hoodies, tees and caps. Cash on delivery to all 69 wilayas.",
+  alternates: { canonical: "/products" },
+};
 
 export default function ProductsPage() {
   return (

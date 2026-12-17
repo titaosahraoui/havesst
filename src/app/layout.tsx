@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Archivo, Geist_Mono, Michroma } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { publicEnv } from "@/lib/env.public";
 import "./globals.css";
 
 // Michroma: free (OFL) stand-in for Preon. Wide, squared, techno display face like the HOVEST wordmark.
@@ -34,6 +35,15 @@ export const metadata: Metadata = {
   },
   description:
     "HOVEST streetwear: premium heavyweight hoodies, tees and caps. Wear your narrative.",
+  // Makes relative image and canonical URLs absolute. Set NEXT_PUBLIC_SITE_URL in production.
+  metadataBase: new URL(publicEnv.NEXT_PUBLIC_SITE_URL),
+  openGraph: {
+    type: "website",
+    siteName: "HOVEST",
+    locale: "fr_DZ",
+    images: [{ url: "/brand/photos/r5sith59q6qr.webp", width: 1200, height: 1500, alt: "HOVEST streetwear" }],
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

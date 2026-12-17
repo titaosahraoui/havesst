@@ -1,6 +1,7 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, updateTag } from "next/cache";
+import { CATALOG_TAG } from "@/lib/store/catalog";
 import { z } from "zod";
 import { OWNER_ONLY, dbError, type ActionResult } from "@/lib/admin/action-result";
 import { isOwner, requireAdmin } from "@/lib/auth";
@@ -23,6 +24,7 @@ export async function saveCategory(id: string | null, values: CategoryValues): P
     ? await supabase.from("categories").update(row).eq("id", id)
     : await supabase.from("categories").insert(row);
   if (error) return { ok: false, error: dbError(error) };
+  updateTag(CATALOG_TAG); // sitemap + page titles
   refresh();
   return { ok: true };
 }
@@ -34,6 +36,7 @@ export async function deleteCategory(id: string): Promise<ActionResult> {
   // Products in this category stay, with no category.
   const { error } = await supabase.from("categories").delete().eq("id", id);
   if (error) return { ok: false, error: dbError(error) };
+  updateTag(CATALOG_TAG); // sitemap + page titles
   refresh();
   return { ok: true };
 }

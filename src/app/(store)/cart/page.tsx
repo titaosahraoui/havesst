@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { BagView } from "@/components/checkout/bag-view";
 
-export const metadata: Metadata = { title: "Your bag" };
+export const metadata: Metadata = { title: "Your bag", robots: { index: false } };
 
 export default function CartPage() {
   return (

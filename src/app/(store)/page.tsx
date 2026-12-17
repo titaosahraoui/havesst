@@ -1,12 +1,32 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { Reveal } from "@/components/animations/reveal";
 import { ColorwayRail } from "@/components/storefront/colorway-rail";
 import { Hero } from "@/components/storefront/hero";
+import { siteUrl } from "@/lib/store/catalog";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
+
+const HERO_POSTER = "/brand/videos/rul3ue9t7oo3-poster.jpg";
 
 export default function HomePage() {
+  const orgJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "OnlineStore",
+    name: "HOVEST",
+    slogan: "Wear Your Narrative",
+    url: siteUrl("/"),
+    logo: siteUrl("/brand/logo-square.png"),
+    areaServed: { "@type": "Country", name: "Algeria" },
+    currenciesAccepted: "DZD",
+    paymentAccepted: "Cash on delivery",
+  };
   return (
     <>
+      {/* The hero video's poster is the first big thing on screen: fetch it early. React hoists this into <head>. */}
+      <link rel="preload" as="image" href={HERO_POSTER} fetchPriority="high" />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd).replace(/</g, "\\u003c") }} />
       <Hero />
 
       <ColorwayRail />
