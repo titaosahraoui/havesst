@@ -47,7 +47,7 @@ test.describe("shop", () => {
     const listingUrl = page.url();
     await product.click();
     await expect(page.getByRole("heading", { name: "Urban Legacy Hoodie" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Pastel Purple" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: "Pastel Purple", exact: true })).toHaveAttribute("aria-pressed", "true");
     await page.goBack();
     await expect(page).toHaveURL(listingUrl);
     await expect(results.getByRole("searchbox")).toHaveValue("Urban");
@@ -127,12 +127,13 @@ test.describe("shop", () => {
     await expect(purple).toBeVisible();
     await purple.click();
     await expect(page).toHaveURL(/\/products\/urban-legacy-hoodie\?color=Pastel(?:%20|\+)Purple$/);
-    await expect(page.getByRole("button", { name: "Pastel Purple" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: "Pastel Purple", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByRole("img", { name: "Urban Legacy hoodie in Pastel Purple" })).toBeVisible();
     await page.reload();
-    await expect(page.getByRole("button", { name: "Pastel Purple" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: "Pastel Purple", exact: true })).toHaveAttribute("aria-pressed", "true");
     await page.getByRole("button", { name: "M", exact: true }).click();
     await page.getByRole("button", { name: "Add to bag" }).click();
+    await expect(page.getByText("Added to your bag")).toBeVisible();
     await page.goto("/cart");
     await expect(page.getByText("Pastel Purple / M")).toBeVisible();
   });
@@ -242,7 +243,7 @@ test.describe("shop", () => {
       await expect(first).not.toBeInViewport({ ratio: 0.5 });
       await expect(purple).toBeInViewport({ ratio: 0.5 });
       await purple.tap();
-      await expect(page.getByRole("button", { name: "Pastel Purple" })).toHaveAttribute("aria-pressed", "true");
+      await expect(page.getByRole("button", { name: "Pastel Purple", exact: true })).toHaveAttribute("aria-pressed", "true");
     });
   });
 
@@ -276,6 +277,12 @@ test.describe("shop", () => {
       await expect(photoPending).toHaveAttribute("href", "/products/e2e-photo-pending");
       await expect(arrivals.getByRole("link", { name: /E2E Sold Out/ })).toHaveCount(0);
       await expect(arrivals.getByRole("link", { name: /E2E Draft/ })).toHaveCount(0);
+      await photoPending.click();
+      await expect(page.getByRole("region", { name: "Product gallery" }).getByText("Photo unavailable")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Add to bag" })).toBeEnabled();
+      await page.goto("/products/e2e-sold-out");
+      await expect(page.getByRole("button", { name: "Sold out" })).toBeDisabled();
+      await expect(page.getByRole("status").filter({ hasText: "This product is currently out of stock." })).toBeVisible();
     } finally {
       const { error: cleanupError } = await db.from("products").delete().in("id", products.map((product) => product.id));
       if (cleanupError) throw cleanupError;
