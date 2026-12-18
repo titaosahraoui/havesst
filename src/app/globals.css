@@ -184,6 +184,20 @@
   }
 }
 
+/* Keep keyboard focus, fragment links and navigation scroll targets below the sticky header. */
+html:has(.storefront-header) {
+  --storefront-header-main-height: 4rem;
+  --storefront-header-collections-height: 3.5rem;
+  --storefront-header-height: calc(var(--storefront-header-main-height) + var(--storefront-header-collections-height) + env(safe-area-inset-top));
+  scroll-padding-top: var(--storefront-header-height);
+}
+
+@media (width >= 48rem) {
+  html:has(.storefront-header) {
+    --storefront-header-collections-height: 0rem;
+  }
+}
+
 /* Delivery slips (/admin/print/slips): two A4 slips per page. */
 @media print {
   @page {

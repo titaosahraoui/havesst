@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function ProductsPage() {
   return (
-    <div className="mx-auto max-w-[1440px] px-5 pb-24 pt-32 md:px-10">
+    <div className="mx-auto max-w-[1440px] px-5 pb-24 pt-10 md:px-10 md:pt-16">
       <p className="type-eyebrow text-hv-green">FW26/27</p>
       <h1 className="type-headline mt-3 text-6xl md:text-8xl">Shop all</h1>
       <Suspense fallback={<ProductGridSkeleton />}>

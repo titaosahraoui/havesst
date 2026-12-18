@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Order received", robots: { index: fa
 
 export default function SuccessPage({ searchParams }: PageProps<"/checkout/success">) {
   return (
-    <div className="mx-auto flex min-h-[80svh] max-w-2xl flex-col items-center justify-center px-5 pt-24 text-center">
+    <div className="mx-auto flex min-h-[80svh] max-w-2xl flex-col items-center justify-center px-5 py-8 text-center">
       <p className="type-eyebrow text-hv-green">Order received</p>
       <h1 className="type-headline mt-3 text-6xl md:text-7xl">Thank you</h1>
       <Suspense>

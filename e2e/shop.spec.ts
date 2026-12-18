@@ -204,6 +204,127 @@ test.describe("shop", () => {
     await expect(page.getByRole("heading", { name: "Shop all" })).toBeVisible();
   });
 
+  test("mobile shoppers can navigate collections and reach the bag while browsing", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    const navigation = page.getByRole("navigation", { name: "Shop navigation" });
+    const shop = navigation.getByRole("link", { name: "Shop all" });
+    const hoodies = navigation.getByRole("link", { name: "Hoodies" });
+    const tees = navigation.getByRole("link", { name: "T-Shirts" });
+    const caps = navigation.getByRole("link", { name: "Caps" });
+    await expect(shop).toBeInViewport();
+    await hoodies.click();
+    await expect(page).toHaveURL(/\/categories\/hoodies$/);
+    await expect(hoodies).toHaveAttribute("aria-current", "page");
+    await hoodies.focus();
+    await page.keyboard.press("Tab");
+    await expect(tees).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/categories\/t-shirts$/);
+    await expect(tees).toHaveAttribute("aria-current", "page");
+    await page.goBack();
+    await expect(hoodies).toHaveAttribute("aria-current", "page");
+    await page.goForward();
+    await expect(tees).toHaveAttribute("aria-current", "page");
+
+    await page.goto("/categories/caps");
+    await expect(caps).toHaveAttribute("aria-current", "page");
+    await expect(caps).toBeInViewport({ ratio: 1 });
+    const heading = page.getByRole("heading", { name: "Caps" });
+    await expect(heading).toBeInViewport();
+    const header = page.getByRole("banner");
+    expect((await heading.boundingBox())!.y).toBeGreaterThanOrEqual((await header.boundingBox())!.height);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const bag = header.getByRole("link", { name: /Bag, 0 items/ });
+    await expect(bag).toBeInViewport();
+    await expect(navigation).toBeInViewport();
+    await shop.click();
+    await expect(shop).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("heading", { name: "Shop all" })).toBeVisible();
+    await page.getByRole("main").getByRole("link", { name: /Courage Tee/ }).click();
+    await page.getByRole("button", { name: "M", exact: true }).click();
+    await page.getByRole("button", { name: "Add to bag" }).click();
+    const filledBag = header.getByRole("link", { name: "Bag, 1 items" });
+    await expect(filledBag).toBeInViewport();
+    await filledBag.click();
+    await expect(page).toHaveURL(/\/cart$/);
+    await expect(page.getByRole("heading", { name: "Your bag" })).toBeVisible();
+    await page.getByRole("main").getByRole("button", { name: "Checkout" }).click();
+    await expect(page.getByRole("heading", { name: "Checkout" })).toBeVisible();
+  });
+
+  test("collection tabs follow the published catalogue on desktop and mobile", async ({ page }) => {
+    assertLocalSupabase(env.supabaseUrl);
+    const db = createClient(env.supabaseUrl, env.secretKey, { auth: { persistSession: false } });
+    const accessoryCollection = "Accessories and everyday essentials for the next adventure";
+    const { data: categories, error } = await db.from("categories").insert([
+      { name: accessoryCollection, slug: "e2e-accessories", sort_order: 4 },
+      { name: "Upcoming collection", slug: "e2e-upcoming", sort_order: 5 },
+      { name: "Empty collection", slug: "e2e-empty", sort_order: 6 },
+    ]).select("id, slug");
+    if (error) throw error;
+
+    const products = [
+      { name: "E2E Active Accessory", slug: "e2e-active-accessory", status: "active", category_id: categories.find((c) => c.slug === "e2e-accessories")!.id, price_cents: 120000 },
+      { name: "E2E Draft Accessory", slug: "e2e-draft-accessory", status: "draft", category_id: categories.find((c) => c.slug === "e2e-upcoming")!.id, price_cents: 120000 },
+    ];
+
+    try {
+      const { error: productError } = await db.from("products").insert(products);
+      if (productError) throw productError;
+      await page.goto("/products");
+      const navigation = page.getByRole("navigation", { name: "Shop navigation" });
+      await expect(navigation.getByRole("link", { name: "Shop all" })).toHaveAttribute("aria-current", "page");
+      await expect(navigation.getByRole("link")).toHaveText(["Shop all", "Hoodies", "T-Shirts", "Caps", accessoryCollection]);
+      const accessories = navigation.getByRole("link", { name: accessoryCollection });
+      await expect(accessories).toHaveAttribute("href", "/categories/e2e-accessories");
+      await navigation.getByRole("link", { name: "Hoodies" }).click();
+      await expect(page.getByRole("heading", { name: "Hoodies" })).toBeVisible();
+      await expect(navigation.getByRole("link", { name: "Hoodies" })).toHaveAttribute("aria-current", "page");
+
+      const caps = navigation.getByRole("link", { name: "Caps" });
+      await caps.click();
+      await expect(page).toHaveURL(/\/categories\/caps$/);
+      await expect(caps).toHaveAttribute("aria-current", "page");
+      await page.setViewportSize({ width: 320, height: 700 });
+      await expect(caps).toBeInViewport({ ratio: 1 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+      await caps.focus();
+      await page.keyboard.press("Tab");
+      await expect(accessories).toBeFocused();
+      await expect(accessories).toBeInViewport({ ratio: 1 });
+    } finally {
+      const { error: productError } = await db.from("products").delete().in("slug", products.map(({ slug }) => slug));
+      if (productError) throw productError;
+      const { error: categoryError } = await db.from("categories").delete().in("id", categories.map(({ id }) => id));
+      if (categoryError) throw categoryError;
+    }
+  });
+
+  test("Shop all and the bag remain available when there are no active collections", async ({ page }) => {
+    assertLocalSupabase(env.supabaseUrl);
+    const db = createClient(env.supabaseUrl, env.secretKey, { auth: { persistSession: false } });
+    const { data: products, error } = await db.from("products").select("id").eq("status", "active");
+    if (error) throw error;
+    const ids = products.map(({ id }) => id);
+
+    try {
+      const { error: updateError } = await db.from("products").update({ status: "draft" }).in("id", ids);
+      if (updateError) throw updateError;
+      await page.setViewportSize({ width: 360, height: 800 });
+      await page.goto("/products");
+      const navigation = page.getByRole("navigation", { name: "Shop navigation" });
+      await expect(navigation.getByRole("status")).toHaveText("No collections yet");
+      await expect(navigation.getByRole("link")).toHaveText(["Shop all"]);
+      await expect(navigation.getByRole("link", { name: "Shop all" })).toHaveAttribute("aria-current", "page");
+      await expect(page.getByRole("banner").getByRole("link", { name: /Bag/ })).toBeInViewport();
+    } finally {
+      const { error: restoreError } = await db.from("products").update({ status: "active" }).in("id", ids);
+      if (restoreError) throw restoreError;
+    }
+  });
+
   test("shoppers can pause the campaign film and browse a collection", async ({ page }) => {
     await page.goto("/");
     const pause = page.getByRole("button", { name: "Pause campaign film" });
