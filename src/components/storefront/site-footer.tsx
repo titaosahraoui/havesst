@@ -5,7 +5,7 @@ import { Wordmark } from "./wordmark";
 export async function SiteFooter() {
   const { whatsappUrl } = await getStoreContact();
   return (
-    <footer className="bg-hv-green text-white">
+    <footer className="bg-hv-green pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] text-white">
       <div className="mx-auto flex max-w-[1440px] flex-col items-center gap-6 px-5 py-20 md:px-10">
         <Wordmark tagline className="text-4xl md:text-6xl" />
         <nav aria-label="Customer service" className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-white/80">

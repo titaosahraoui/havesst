@@ -1,30 +1,37 @@
 import Link from "next/link";
+import { connection } from "next/server";
+import { Suspense } from "react";
+import { createPublicClient } from "@/lib/supabase/public";
 import { BagLink } from "./bag-link";
+import { CollectionNavigation, CollectionNavigationFallback } from "./collection-navigation";
 import { Wordmark } from "./wordmark";
-
-const nav = [
-  { href: "/products", label: "Shop" },
-  { href: "/categories/hoodies", label: "Hoodies" },
-  { href: "/categories/t-shirts", label: "Tees" },
-  { href: "/categories/caps", label: "Caps" },
-];
 
 export function SiteHeader() {
   return (
-    <header className="fixed inset-x-0 top-0 z-50 bg-hv-green-ink text-white [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-4 [&_a:focus-visible]:outline-white">
-      <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between px-5 md:px-10">
-        <nav aria-label="Shop navigation" className="hidden gap-4 md:flex lg:gap-8">
-          {nav.map((item) => (
-            <Link key={item.href} href={item.href} className="flex min-h-11 items-center type-eyebrow text-[0.7rem] opacity-90 transition-opacity hover:opacity-100">
-              {item.label}
-            </Link>
-          ))}
-        </nav>
-        <Link href="/" aria-label="HOVEST home" className="flex min-h-11 items-center text-base lg:absolute lg:left-1/2 lg:-translate-x-1/2">
+    <header className="storefront-header sticky top-0 z-50 shrink-0 bg-hv-green-ink pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] text-white [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-white">
+      <div className="mx-auto grid max-w-[1440px] grid-cols-[minmax(0,1fr)_auto] grid-rows-[4rem_3.5rem] items-center md:grid-cols-[auto_minmax(0,1fr)_auto] md:grid-rows-[4rem]">
+        <Link href="/" aria-label="HOVEST home" className="col-start-1 row-start-1 ml-5 flex min-h-11 w-fit items-center text-base md:ml-10">
           <Wordmark />
         </Link>
-        <BagLink />
+        <Suspense fallback={<CollectionNavigationFallback />}>
+          <CatalogueNavigation />
+        </Suspense>
+        <div className="col-start-2 row-start-1 mr-5 flex justify-end md:col-start-3 md:mr-10">
+          <BagLink />
+        </div>
       </div>
     </header>
   );
+}
+
+async function CatalogueNavigation() {
+  await connection(); // Only collections with active products are available to browse.
+  const { data } = await createPublicClient()
+    .from("categories")
+    .select("name, slug, products!inner()")
+    .eq("products.status", "active")
+    .order("sort_order")
+    .order("name");
+
+  return <CollectionNavigation categories={data ?? []} />;
 }

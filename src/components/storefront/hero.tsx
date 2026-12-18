@@ -29,7 +29,7 @@ export function Hero() {
   }
 
   return (
-    <section aria-labelledby="hero-title" className="relative isolate overflow-hidden bg-hv-green-ink text-white md:grid md:min-h-[min(720px,90svh)] md:grid-cols-[1.1fr_1fr]">
+    <section aria-labelledby="hero-title" className="relative isolate overflow-hidden bg-hv-green-ink text-white md:grid md:min-h-[min(656px,calc(90svh-4rem))] md:grid-cols-[1.1fr_1fr]">
       <div className="absolute inset-0 -z-10 overflow-hidden bg-hv-green-deep md:relative md:col-start-2 md:row-start-1">
         <div aria-hidden="true" className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${poster})` }} />
         {allowMotion && !videoFailed && (
@@ -51,7 +51,7 @@ export function Hero() {
         <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-hv-green-ink via-hv-green-ink/75 to-hv-green-ink/15 md:from-hv-green-ink/35 md:via-transparent md:to-transparent" />
       </div>
 
-      <div className="relative flex min-h-[min(640px,100svh)] flex-col justify-end px-5 pt-28 pb-16 md:col-start-1 md:row-start-1 md:justify-center md:py-28 md:pr-8 md:pl-10 xl:pl-[max(2.5rem,calc((100vw-1360px)/2))]">
+      <div className="relative flex min-h-[min(520px,calc(100svh-7.5rem))] flex-col justify-end px-5 pt-12 pb-16 md:col-start-1 md:row-start-1 md:min-h-[min(576px,calc(100svh-4rem))] md:justify-center md:py-28 md:pr-8 md:pl-10 xl:pl-[max(2.5rem,calc((100vw-1360px)/2))]">
         <p className="type-eyebrow text-hv-lime">FW26/27 · Urban Legacy</p>
         <h1 id="hero-title" className="type-display mt-6 text-[clamp(2rem,9.5vw,4rem)] leading-[1.08] md:text-[clamp(2rem,4.7vw,5rem)]">
           <span className="block">Wear</span>{" "}

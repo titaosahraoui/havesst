@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: PageProps<"/products/[slug]">
 
 export default function ProductPage({ params, searchParams }: PageProps<"/products/[slug]">) {
   return (
-    <div className="mx-auto max-w-[1440px] px-5 pb-24 pt-24 md:px-10">
+    <div className="mx-auto max-w-[1440px] px-5 pb-24 pt-8 md:px-10">
       <Suspense fallback={<ProductSkeleton />}>
         <ProductContent params={params} searchParams={searchParams} />
       </Suspense>

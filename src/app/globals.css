@@ -184,6 +184,17 @@
   }
 }
 
+/* Keep keyboard focus, fragment links and navigation scroll targets below the sticky header. */
+html:has(.storefront-header) {
+  scroll-padding-top: calc(7.5rem + env(safe-area-inset-top));
+}
+
+@media (width >= 48rem) {
+  html:has(.storefront-header) {
+    scroll-padding-top: calc(4rem + env(safe-area-inset-top));
+  }
+}
+
 /* Delivery slips (/admin/print/slips): two A4 slips per page. */
 @media print {
   @page {

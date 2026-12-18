@@ -34,7 +34,7 @@ export default function HomePage() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd).replace(/</g, "\\u003c") }} />
       <Hero />
 
-      <section id="new-arrivals" aria-labelledby="new-arrivals-title" className="mx-auto max-w-[1440px] scroll-mt-16 px-5 py-16 md:px-10 md:py-20">
+      <section id="new-arrivals" aria-labelledby="new-arrivals-title" className="mx-auto max-w-[1440px] px-5 py-16 md:px-10 md:py-20">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div>
             <p className="type-eyebrow text-hv-green">Shop HOVEST</p>

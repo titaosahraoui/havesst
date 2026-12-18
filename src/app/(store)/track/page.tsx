@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function TrackPage() {
   return (
-    <div className="mx-auto max-w-3xl px-5 pt-28 pb-24">
+    <div className="mx-auto max-w-3xl px-5 pt-12 pb-24">
       <p className="type-eyebrow text-hv-green">Cash on delivery</p>
       <h1 className="type-headline mt-3 text-5xl md:text-6xl">Track my order</h1>
       <p className="mt-4 text-muted-foreground">

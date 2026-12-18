@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: PageProps<"/categories/[slug]
 
 export default function CategoryPage({ params }: PageProps<"/categories/[slug]">) {
   return (
-    <div className="mx-auto max-w-[1440px] px-5 pb-24 pt-32 md:px-10">
+    <div className="mx-auto max-w-[1440px] px-5 pb-24 pt-10 md:px-10 md:pt-16">
       <Suspense fallback={<ProductGridSkeleton />}>
         <CategoryContent params={params} />
       </Suspense>
