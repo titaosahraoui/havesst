@@ -6,6 +6,7 @@ import { ProductView, type ProductViewData } from "@/components/products/product
 import { Skeleton } from "@/components/ui/skeleton";
 import { productImageUrl } from "@/lib/images";
 import { getSeoProduct, siteUrl, snippet } from "@/lib/store/catalog";
+import { browseReturnHref } from "@/lib/store/browse-filters";
 import { getStoreContact } from "@/lib/store/contact";
 import { createClient } from "@/lib/supabase/server";
 
@@ -41,7 +42,7 @@ export default function ProductPage({ params, searchParams }: PageProps<"/produc
 async function ProductContent({ params, searchParams }: Pick<PageProps<"/products/[slug]">, "params" | "searchParams">) {
   await connection(); // live stock and prices
   const { slug } = await params;
-  const { color } = await searchParams;
+  const { color, from } = await searchParams;
   const initialColour = typeof color === "string" ? color : undefined;
   const supabase = await createClient();
 
@@ -89,7 +90,7 @@ async function ProductContent({ params, searchParams }: Pick<PageProps<"/product
   return (
     <>
       <ProductJsonLd product={data} />
-      <ProductView key={JSON.stringify([slug, initialColour])} product={data} whatsappUrl={whatsappUrl} initialColour={initialColour} />
+      <ProductView key={JSON.stringify([slug, initialColour])} product={data} whatsappUrl={whatsappUrl} initialColour={initialColour} continueShoppingHref={browseReturnHref(typeof from === "string" ? from : undefined)} />
     </>
   );
 }

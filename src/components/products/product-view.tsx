@@ -23,7 +23,7 @@ export type ProductViewData = {
   images: { url: string; alt: string; color: string | null }[];
 };
 
-export function ProductView({ product, whatsappUrl, initialColour }: { product: ProductViewData; whatsappUrl?: string | null; initialColour?: string }) {
+export function ProductView({ product, whatsappUrl, initialColour, continueShoppingHref = "/products" }: { product: ProductViewData; whatsappUrl?: string | null; initialColour?: string; continueShoppingHref?: string }) {
   const router = useRouter();
   const reduceMotion = useReducedMotion();
   const colours = useMemo(() => {
@@ -186,7 +186,7 @@ export function ProductView({ product, whatsappUrl, initialColour }: { product: 
           </ul>
         ) : null}
 
-        <Link href="/products" className="mt-10 inline-block text-sm underline underline-offset-4">Continue shopping</Link>
+        <Link href={continueShoppingHref} className="mt-10 inline-block text-sm underline underline-offset-4">Continue shopping</Link>
       </div>
     </div>
   );

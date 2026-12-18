@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
+import { browseHref, browseReturnHref, isBrowsePath, readBrowseFilters, type BrowseFilters } from "@/lib/store/browse-filters";
 
 type Category = { name: string; slug: string };
 
@@ -16,7 +17,11 @@ function revealCollection(rail: HTMLElement, link: HTMLAnchorElement) {
 
 export function CollectionNavigation({ categories, unavailable }: { categories: Category[]; unavailable: boolean }) {
   const status = unavailable ? "Collections unavailable" : categories.length === 0 ? "No collections yet" : undefined;
-  return <CollectionLinks categories={categories} pathname={usePathname()} status={status} />;
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const filters = isBrowsePath(pathname) ? readBrowseFilters(searchParams)
+    : pathname.startsWith("/products/") ? readBrowseFilters(new URLSearchParams(browseReturnHref(searchParams.get("from")).split("?")[1])) : undefined;
+  return <CollectionLinks categories={categories} pathname={pathname} filters={filters} status={status} />;
 }
 
 // Keep Shop all available while the catalogue or dynamic pathname is streaming.
@@ -24,7 +29,7 @@ export function CollectionNavigationFallback() {
   return <CollectionLinks categories={[]} status="Loading collections…" />;
 }
 
-function CollectionLinks({ categories, pathname, status }: { categories: Category[]; pathname?: string; status?: string }) {
+function CollectionLinks({ categories, pathname, filters, status }: { categories: Category[]; pathname?: string; filters?: BrowseFilters; status?: string }) {
   const nav = useRef<HTMLElement>(null);
   const active = useRef<HTMLAnchorElement>(null);
   const links = [
@@ -52,7 +57,7 @@ function CollectionLinks({ categories, pathname, status }: { categories: Categor
       {links.map(({ href, label }) => (
         <Link
           key={href}
-          href={href}
+          href={filters ? browseHref(href, filters) : href}
           ref={pathname === href ? active : undefined}
           aria-current={pathname === href ? "page" : undefined}
           onFocus={(event) => {

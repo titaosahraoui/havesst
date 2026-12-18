@@ -14,6 +14,101 @@ test.describe("shop", () => {
     await expect(page.getByRole("button", { name: "Add to bag" })).toBeVisible();
   });
 
+  test("shoppers can search product names within a collection", async ({ page }) => {
+    await page.goto("/products");
+    const results = page.getByRole("region", { name: "Product results" });
+    await page.getByRole("searchbox", { name: "Search products" }).pressSequentially("  cOuRaGe  ");
+    await expect(results.getByRole("link", { name: /Courage Tee/ })).toBeVisible();
+    await expect(results.getByRole("link")).toHaveCount(1);
+    await page.getByRole("navigation", { name: "Shop navigation" }).getByRole("link", { name: "Hoodies" }).click();
+    await expect(page.getByRole("searchbox", { name: "Search products" })).toHaveValue("  cOuRaGe  ");
+    await expect(results).toContainText("No matching products");
+    await results.getByRole("button", { name: "Clear all filters" }).click();
+    await expect(results.getByRole("link", { name: /Urban Legacy Hoodie/ })).toBeVisible();
+    await expect(results.getByRole("link", { name: /Courage Tee/ })).toHaveCount(0);
+  });
+
+  test("shoppers can combine available sizes and colours and return to their results", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto("/categories/hoodies");
+    const results = page.getByRole("region", { name: "Product results" });
+    const size = results.getByLabel("Size", { exact: true });
+    const colour = results.getByLabel("Colour", { exact: true });
+    await size.selectOption("M");
+    await colour.selectOption("Pastel Purple");
+    await expect(results.getByRole("link")).toHaveCount(2);
+    await results.getByRole("searchbox").fill("Urban");
+    const product = results.getByRole("link", { name: /Urban Legacy Hoodie/ });
+    await expect(product).toBeVisible();
+    await expect(product.getByRole("img", { name: "Urban Legacy hoodie in Pastel Purple" })).toBeVisible();
+    await expect(results.getByRole("link")).toHaveCount(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+
+    const listingUrl = page.url();
+    await product.click();
+    await expect(page.getByRole("heading", { name: "Urban Legacy Hoodie" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Pastel Purple" })).toHaveAttribute("aria-pressed", "true");
+    await page.goBack();
+    await expect(page).toHaveURL(listingUrl);
+    await expect(results.getByRole("searchbox")).toHaveValue("Urban");
+    await expect(size).toHaveValue("M");
+    await expect(colour).toHaveValue("Pastel Purple");
+    await page.reload();
+    await expect(size).toHaveValue("M");
+    await expect(colour).toHaveValue("Pastel Purple");
+    await product.click();
+    await page.getByRole("link", { name: "Continue shopping" }).click();
+    await expect(page).toHaveURL(listingUrl);
+    await expect(size).toHaveValue("M");
+    await results.getByRole("button", { name: "Clear all filters" }).click();
+    await expect(page).toHaveURL(/\/categories\/hoodies$/);
+    await expect(size).toHaveValue("");
+    await expect(colour).toHaveValue("");
+    await expect(results.getByRole("searchbox")).toHaveValue("");
+    await expect(results.getByRole("link")).toHaveCount(2);
+  });
+
+  test("variant filters exclude sold-out and inactive combinations", async ({ page }) => {
+    assertLocalSupabase(env.supabaseUrl);
+    const db = createClient(env.supabaseUrl, env.secretKey, { auth: { persistSession: false } });
+    const { data: variants, error } = await db.from("product_variants")
+      .select("id, sku, stock, is_active").in("sku", ["HV-UL-CHERRYRED-M", "HV-UL-CHERRYRED-L"]);
+    if (error) throw error;
+    expect(variants).toHaveLength(2);
+
+    try {
+      const changes = await Promise.all([
+        db.from("product_variants").update({ stock: 0 }).eq("sku", "HV-UL-CHERRYRED-M"),
+        db.from("product_variants").update({ is_active: false }).eq("sku", "HV-UL-CHERRYRED-L"),
+      ]);
+      for (const { error } of changes) if (error) throw error;
+
+      await page.goto("/categories/hoodies");
+      const results = page.getByRole("region", { name: "Product results" });
+      const size = results.getByLabel("Size", { exact: true });
+      const colour = results.getByLabel("Colour", { exact: true });
+      await colour.selectOption("Cherry Red");
+      await expect(size.getByRole("option")).toHaveText(["All sizes", "S", "XL"]);
+      await size.selectOption("XL");
+      await expect(results.getByRole("link", { name: /Urban Legacy Hoodie/ })).toBeVisible();
+
+      await page.goto("/categories/hoodies?size=M");
+      await expect(colour.getByRole("option", { name: "Cherry Red" })).toHaveCount(0);
+
+      // A bookmarked combination that has since sold out must not match a product.
+      await page.goto("/categories/hoodies?size=M&color=Cherry+Red");
+      await expect(results).toContainText("No matching products");
+      await expect(results.getByRole("link")).toHaveCount(0);
+      await page.goto("/categories/hoodies?size=L&color=Cherry+Red");
+      await expect(results).toContainText("No matching products");
+      await results.getByRole("button", { name: "Clear all filters" }).click();
+      await expect(results.getByRole("link", { name: /Urban Legacy Hoodie/ })).toBeVisible();
+    } finally {
+      const restored = await Promise.all(variants.map(({ id, stock, is_active }) => db.from("product_variants").update({ stock, is_active }).eq("id", id)));
+      for (const { error } of restored) if (error) throw error;
+    }
+  });
+
   test("shoppers can open a new arrival directly from the homepage", async ({ page }) => {
     await page.goto("/");
     const arrivals = page.getByRole("region", { name: "New arrivals" });
