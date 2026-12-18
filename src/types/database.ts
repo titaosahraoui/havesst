@@ -76,6 +76,7 @@ export type Product = {
   collection: string | null;
   description: string | null;
   details: string[];
+  size_guide: string | null;
   price_cents: number;
   compare_at_price_cents: number | null;
   status: ProductStatus;

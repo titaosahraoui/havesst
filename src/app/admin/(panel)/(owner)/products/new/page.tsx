@@ -27,6 +27,7 @@ export default async function NewProductPage() {
           collection: "",
           description: "",
           details_text: "",
+          size_guide: "",
           price: 0,
           compare_at_price: null,
           status: "draft",

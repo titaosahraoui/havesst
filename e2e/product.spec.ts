@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
-import { assertLocalSupabase, env } from "./env";
+import { assertLocalSupabase, env, users } from "./env";
+import { checkoutBag, signIn } from "./helpers";
 
 test("product gallery navigates every photo and prioritizes the chosen colour", async ({ page }) => {
   await page.goto("/products/urban-legacy-hoodie?color=Pastel%20Purple");
@@ -59,6 +60,8 @@ test("changing colour preserves an available size, updates its price and clears 
     await expect(page.getByText("Added to your bag")).toBeVisible();
     await page.goto("/cart");
     await expect(page.getByText("Cherry Red / L")).toBeVisible();
+    expect(await checkoutBag(page, "0550000015")).toBeTruthy();
+    await expect(page.getByRole("heading", { name: "Thank you" })).toBeVisible();
   } finally {
     for (const { id, stock, price_cents } of variants) {
       const { error } = await db.from("product_variants").update({ stock, price_cents }).eq("id", id);
@@ -102,6 +105,27 @@ test("a variant that sells out after page load cannot be added to the bag", asyn
   }
 });
 
+test("adding beyond available stock gives accurate bag feedback", async ({ page }) => {
+  assertLocalSupabase(env.supabaseUrl);
+  const db = createClient(env.supabaseUrl, env.secretKey, { auth: { persistSession: false } });
+  const { data: variant, error } = await db.from("product_variants").select("id, stock").eq("sku", "HV-CRG-NAVY-M").single();
+  if (error) throw error;
+  try {
+    const { error } = await db.from("product_variants").update({ stock: 1 }).eq("id", variant.id);
+    if (error) throw error;
+    await page.goto("/products/courage-tee?color=Navy");
+    const add = page.getByRole("button", { name: "Add to bag" });
+    await add.click();
+    await expect(page.getByText("Added to your bag")).toBeVisible();
+    await add.click();
+    await expect(page.getByText("You've reached the available quantity for this option.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Bag, 1 items" })).toBeVisible();
+  } finally {
+    const { error } = await db.from("product_variants").update({ stock: variant.stock }).eq("id", variant.id);
+    if (error) throw error;
+  }
+});
+
 test("checkout still rejects a variant that sells out after being added", async ({ page }) => {
   assertLocalSupabase(env.supabaseUrl);
   const db = createClient(env.supabaseUrl, env.secretKey, { auth: { persistSession: false } });
@@ -130,6 +154,37 @@ test("checkout still rejects a variant that sells out after being added", async 
   }
 });
 
+test("size guides are shown only when supplied, with delivery and COD details", async ({ page }) => {
+  await page.goto("/products/urban-legacy-hoodie");
+  const main = page.getByRole("main");
+  await expect(main.getByText("Verified measurements are not available yet.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Delivery & payment" })).toBeVisible();
+  await expect(main.getByText(/Delivery fees are calculated at checkout/)).toBeVisible();
+  await expect(main.getByText(/Pay cash when your order arrives/)).toBeVisible();
+
+  assertLocalSupabase(env.supabaseUrl);
+  const db = createClient(env.supabaseUrl, env.secretKey, { auth: { persistSession: false } });
+  const { data: product, error } = await db.from("products").select("id, size_guide").eq("slug", "urban-legacy-hoodie").single();
+  if (error) throw error;
+
+  try {
+    await signIn(page, users.admin);
+    await page.goto(`/admin/products/${product.id}`);
+    // Synthetic measurements for this test only, never seeded into the catalogue.
+    await page.getByLabel("Verified size guide").fill("Garment measurements (cm)\nM: chest 110 cm, length 68 cm");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByText("Product saved")).toBeVisible();
+
+    await page.goto("/products/urban-legacy-hoodie");
+    await main.getByText("Size guide", { exact: true }).click();
+    await expect(main.getByText(/M: chest 110 cm, length 68 cm/)).toBeVisible();
+    await expect(main.getByText("Verified measurements are not available yet.")).toHaveCount(0);
+  } finally {
+    const { error } = await db.from("products").update({ size_guide: product.size_guide }).eq("id", product.id);
+    if (error) throw error;
+  }
+});
+
 test.describe("mobile product gallery", () => {
   test.use({ viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
 
@@ -153,5 +208,72 @@ test.describe("mobile product gallery", () => {
     await touch.detach();
     await expect(gallery.getByRole("img", { name: "Brand New Person hoodie graphics" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  });
+});
+
+test.describe("mobile product purchase", () => {
+  test.use({ viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
+
+  test("purchase action stays reachable and guides the shopper to a size", async ({ page }) => {
+    await page.goto("/products/urban-legacy-hoodie");
+    const purchase = page.getByRole("region", { name: "Purchase options" });
+    await expect(purchase.getByText(/5\s*500/)).toBeInViewport();
+    await purchase.getByRole("button", { name: "Choose size" }).click();
+    const sizes = page.getByRole("group", { name: "Size" });
+    await expect(sizes.getByRole("button", { name: "S", exact: true })).toBeFocused();
+    await sizes.getByRole("button", { name: "M", exact: true }).click();
+    await page.getByRole("button", { name: "Black", exact: true }).click();
+    await expect(purchase.getByText("Black / M")).toBeVisible();
+    await page.getByRole("link", { name: "Continue shopping" }).click({ trial: true });
+    await expect(purchase.getByRole("button", { name: "Add to bag" })).toBeInViewport();
+    await purchase.getByRole("button", { name: "Add to bag" }).click();
+    await expect(page.getByText("Added to your bag")).toBeVisible();
+    await expect(sizes.getByRole("button", { name: "M", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("link", { name: "Bag, 1 items" })).toBeVisible();
+    await page.getByRole("button", { name: "View bag" }).click();
+    await expect(page).toHaveURL(/\/cart$/);
+    await expect(page.getByRole("region", { name: "Purchase options" })).toHaveCount(0);
+    await expect(page.getByRole("main").getByText("Black / M").filter({ visible: true })).toBeVisible();
+    expect(await checkoutBag(page, "0550000016")).toBeTruthy();
+    await expect(page.getByRole("heading", { name: "Thank you" })).toBeVisible();
+  });
+
+  test("unavailable colour and size choices lead to purchasable options with their actual price", async ({ page }) => {
+    assertLocalSupabase(env.supabaseUrl);
+    const db = createClient(env.supabaseUrl, env.secretKey, { auth: { persistSession: false } });
+    const { data: variants, error } = await db.from("product_variants").select("id, sku, stock, price_cents")
+      .in("sku", ["HV-UL-BLACK-M", "HV-UL-BLACK-L"]);
+    if (error) throw error;
+    expect(variants).toHaveLength(2);
+    try {
+      const updates = await Promise.all([
+        db.from("product_variants").update({ stock: 0 }).eq("sku", "HV-UL-BLACK-M"),
+        db.from("product_variants").update({ price_cents: 620000 }).eq("sku", "HV-UL-BLACK-L"),
+      ]);
+      for (const update of updates) if (update.error) throw update.error;
+
+      await page.goto("/products/urban-legacy-hoodie?color=Unknown");
+      const purchase = page.getByRole("region", { name: "Purchase options" });
+      await expect(purchase.getByText("Colour unavailable")).toBeVisible();
+      await purchase.getByRole("button", { name: "Choose colour" }).click();
+      await expect(page.getByRole("button", { name: "Forest Green", exact: true })).toBeFocused();
+      await page.getByRole("button", { name: "Forest Green", exact: true }).click();
+      await page.getByRole("button", { name: "M", exact: true }).click();
+      await page.getByRole("button", { name: "Black", exact: true }).click();
+      await expect(purchase.getByText("Selected size unavailable")).toBeVisible();
+      await expect(page.getByRole("button", { name: "M", exact: true })).toBeDisabled();
+      await purchase.getByRole("button", { name: "Choose size" }).click();
+      await expect(page.getByRole("button", { name: "S", exact: true })).toBeFocused();
+      await page.getByRole("button", { name: "L", exact: true }).click();
+      await expect(purchase.getByText(/6\s*200/)).toBeVisible();
+      await expect(purchase.getByText("Black / L")).toBeVisible();
+      await page.getByRole("link", { name: "Track my order" }).click({ trial: true });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+    } finally {
+      for (const { id, stock, price_cents } of variants) {
+        const { error } = await db.from("product_variants").update({ stock, price_cents }).eq("id", id);
+        if (error) throw error;
+      }
+    }
   });
 });

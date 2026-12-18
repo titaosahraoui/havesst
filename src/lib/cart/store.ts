@@ -70,17 +70,20 @@ export const cart = {
     load();
     const cap = Math.min(MAX_PER_LINE, line.maxQuantity);
     const existing = lines.find((l) => l.variantId === line.variantId);
+    const currentQuantity = existing?.quantity ?? 0;
+    const nextQuantity = Math.min(cap, currentQuantity + quantity);
     if (existing) {
       commit(
         lines.map((l) =>
           l.variantId === line.variantId
-            ? { ...l, ...line, quantity: Math.min(cap, l.quantity + quantity) }
+            ? { ...l, ...line, quantity: nextQuantity }
             : l,
         ),
       );
     } else {
-      commit([...lines, { ...line, quantity: Math.min(cap, quantity) }]);
+      commit([...lines, { ...line, quantity: nextQuantity }]);
     }
+    return nextQuantity > currentQuantity;
   },
   setQuantity(variantId: string, quantity: number) {
     load();
