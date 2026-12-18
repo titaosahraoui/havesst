@@ -6,7 +6,13 @@ import { CourierError, type Courier } from "./types";
 export const testCourier: Courier = {
   id: "test",
   label: "Test courier",
-  configured: () => env("COURIER_TEST_MODE") === "true",
+  configured: () => {
+    const databaseUrl = env("NEXT_PUBLIC_SUPABASE_URL");
+    const siteUrl = env("NEXT_PUBLIC_SITE_URL") || "http://localhost:3000";
+    return env("COURIER_TEST_MODE") === "true" && env("VERCEL_ENV") !== "production"
+      && URL.canParse(databaseUrl) && ["localhost", "127.0.0.1", "kong", "host.docker.internal"].includes(new URL(databaseUrl).hostname)
+      && URL.canParse(siteUrl) && ["localhost", "127.0.0.1"].includes(new URL(siteUrl).hostname);
+  },
   needsDesk: () => true,
   async createShipment(s) {
     if (s.communeName.trim().toLowerCase() === "nowhere") throw new CourierError(`Test courier: commune "${s.communeName}" is not served.`);

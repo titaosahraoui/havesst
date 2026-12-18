@@ -7,7 +7,7 @@ import { useEffect, useState, useTransition } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { placeOrder } from "@/actions/place-order";
+import { getDeliveryOffers, placeOrder, type DeliveryOffer } from "@/actions/place-order";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,8 +17,7 @@ import { cart, useCart } from "@/lib/cart/store";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { checkoutCustomerSchema } from "@/lib/validations/checkout";
-
-export type RatesByWilaya = Record<number, { home: number | null; desk: number | null }>;
+import type { CourierId } from "@/types/database";
 
 type FormIn = z.input<typeof checkoutCustomerSchema>;
 type FormOut = z.output<typeof checkoutCustomerSchema>;
@@ -26,12 +25,15 @@ type FormOut = z.output<typeof checkoutCustomerSchema>;
 const selectClass =
   "h-10 w-full rounded-lg border border-input bg-white px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive disabled:opacity-50";
 
-export function CheckoutForm({ rates }: { rates: RatesByWilaya }) {
+export function CheckoutForm() {
   const router = useRouter();
   const { items, subtotalCents } = useCart();
   const [pending, startTransition] = useTransition();
   const [communes, setCommunes] = useState<Commune[]>([]);
   const [loadingCommunes, setLoadingCommunes] = useState(false);
+  const [preferredCourier, setPreferredCourier] = useState<CourierId | null>(null);
+  const [quoteVersion, setQuoteVersion] = useState(0);
+  const [offerResult, setOfferResult] = useState<{ key: string; offers: DeliveryOffer[]; error?: string } | null>(null);
 
   const form = useForm<FormIn, unknown, FormOut>({
     resolver: zodResolver(checkoutCustomerSchema),
@@ -40,8 +42,12 @@ export function CheckoutForm({ rates }: { rates: RatesByWilaya }) {
   const { register, control, setValue, setError, formState: { errors } } = form;
 
   const wilayaCode = useWatch({ control, name: "wilaya_code" });
+  const communeId = useWatch({ control, name: "commune_id" });
   const delivery = useWatch({ control, name: "delivery_type" });
-  const rate = wilayaCode ? rates[wilayaCode] : undefined;
+  const offerKey = `${wilayaCode}:${communeId}:${quoteVersion}`;
+  const currentOffers = offerResult?.key === offerKey ? offerResult : null;
+  const offers = currentOffers?.offers ?? [];
+  const rate = offers.find((offer) => offer.courier === preferredCourier) ?? offers[0];
   const shippingCents = rate ? (delivery === "home" ? rate.home : rate.desk) : null;
 
   // Load the chosen wilaya's communes (static JSON in /public/geo).
@@ -62,7 +68,22 @@ export function CheckoutForm({ rates }: { rates: RatesByWilaya }) {
     };
   }, [wilayaCode]);
 
-  // If the chosen wilaya only offers one delivery option, switch to it.
+  // Quotes belong to one destination. Ignore responses for a previous selection.
+  useEffect(() => {
+    if (!wilayaCode || !communeId) return;
+    let cancelled = false;
+    getDeliveryOffers(wilayaCode, communeId).then((result) => {
+      if (cancelled) return;
+      setOfferResult(result.ok
+        ? { key: offerKey, offers: result.offers }
+        : { key: offerKey, offers: [], error: result.error });
+    }).catch(() => {
+      if (!cancelled) setOfferResult({ key: offerKey, offers: [], error: "Couldn't load delivery options. Please try again." });
+    });
+    return () => { cancelled = true; };
+  }, [wilayaCode, communeId, offerKey]);
+
+  // If the chosen courier only offers one delivery option, switch to it.
   useEffect(() => {
     if (!rate) return;
     if (delivery === "home" && rate.home == null && rate.desk != null) setValue("delivery_type", "desk");
@@ -70,20 +91,23 @@ export function CheckoutForm({ rates }: { rates: RatesByWilaya }) {
   }, [rate, delivery, setValue]);
 
   const onSubmit = form.handleSubmit((customer) => {
+    if (!rate || shippingCents == null) return;
     startTransition(async () => {
       const result = await placeOrder({
         customer,
         items: items.map((l) => ({ variant_id: l.variantId, quantity: l.quantity })),
+        quote: { courier: rate.courier, shippingCents, totalCents: subtotalCents + shippingCents },
       });
       if (!result.ok) {
         for (const [field, messages] of Object.entries(result.fieldErrors ?? {})) {
           setError(field as keyof FormIn, { message: messages[0] });
         }
         toast.error(result.error);
+        if (result.refreshOffers) setQuoteVersion((version) => version + 1);
         return;
       }
       cart.clear();
-      router.push(`/checkout/success?ref=${encodeURIComponent(result.reference)}&total=${result.totalCents}`);
+      router.push(`/checkout/success?ref=${encodeURIComponent(result.reference)}&total=${result.totalCents}&courier=${result.courier}`);
     });
   });
 
@@ -102,7 +126,7 @@ export function CheckoutForm({ rates }: { rates: RatesByWilaya }) {
   return (
     <form onSubmit={onSubmit} noValidate className="mt-10 grid gap-10 md:grid-cols-[1fr_340px]">
       <div className="space-y-10">
-        <fieldset className="space-y-5">
+        <fieldset className="space-y-5" disabled={pending}>
           <legend className="type-eyebrow mb-4 text-hv-green">1 · Contact</legend>
           <div className="space-y-2">
             <Label htmlFor="name">Full name</Label>
@@ -123,7 +147,7 @@ export function CheckoutForm({ rates }: { rates: RatesByWilaya }) {
           </div>
         </fieldset>
 
-        <fieldset className="space-y-5">
+        <fieldset className="space-y-5" disabled={pending}>
           <legend className="type-eyebrow mb-4 text-hv-green">2 · Delivery</legend>
           <div className="grid gap-5 sm:grid-cols-2">
             <div className="space-y-2">
@@ -138,6 +162,7 @@ export function CheckoutForm({ rates }: { rates: RatesByWilaya }) {
                   onChange: () => {
                     setCommunes([]);
                     setLoadingCommunes(true);
+                    setQuoteVersion((version) => version + 1);
                     setValue("commune_id", undefined as unknown as number);
                   },
                 })}
@@ -157,7 +182,10 @@ export function CheckoutForm({ rates }: { rates: RatesByWilaya }) {
                 aria-invalid={!!errors.commune_id}
                 disabled={!wilayaCode || loadingCommunes}
                 defaultValue=""
-                {...register("commune_id", { setValueAs: (v) => (v === "" || v == null ? undefined : Number(v)) })}
+                {...register("commune_id", {
+                  setValueAs: (v) => (v === "" || v == null ? undefined : Number(v)),
+                  onChange: () => setQuoteVersion((version) => version + 1),
+                })}
               >
                 <option value="">{loadingCommunes ? "Loading…" : wilayaCode ? "Choose your commune" : "Choose a wilaya first"}</option>
                 {communes.map((c) => (
@@ -168,12 +196,38 @@ export function CheckoutForm({ rates }: { rates: RatesByWilaya }) {
             </div>
           </div>
 
+          {wilayaCode && communeId ? (
+            <div className="space-y-3" aria-live="polite">
+              {!currentOffers ? <p className="text-sm text-muted-foreground">Loading delivery options…</p> : currentOffers.error ? (
+                <div className="space-y-2">
+                  <p role="alert" className="text-sm text-destructive">{currentOffers.error}</p>
+                  <Button type="button" variant="outline" onClick={() => setQuoteVersion((version) => version + 1)}>Try again</Button>
+                </div>
+              ) : !offers.length ? (
+                <p role="alert" className="text-sm text-destructive">No delivery options are available for this location. Choose another commune or wilaya.</p>
+              ) : (
+                <div className="space-y-2" role="radiogroup" aria-label="Courier">
+                  <p className="text-sm font-medium">Courier</p>
+                  {offers.map((offer) => (
+                    <label key={offer.courier} className={cn(
+                      "flex cursor-pointer items-center gap-3 rounded-2xl border bg-white p-4",
+                      rate?.courier === offer.courier ? "border-hv-green ring-1 ring-hv-green" : "hover:border-hv-green/50",
+                    )}>
+                      <input type="radio" name="courier" value={offer.courier} checked={rate?.courier === offer.courier} onChange={() => setPreferredCourier(offer.courier)} className="accent-[var(--hv-green)]" />
+                      <span className="font-semibold">{offer.label}</span>
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : <p className="text-sm text-muted-foreground">Choose your wilaya and commune to see available couriers.</p>}
+
           <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Delivery method">
             {([
               { value: "home", title: "Home delivery", hint: "To your door", cents: rate?.home },
               { value: "desk", title: "Stop-desk", hint: "Pick up at the courier office", cents: rate?.desk },
             ] as const).map((opt) => {
-              const unavailable = !!rate && opt.cents == null;
+              const unavailable = opt.cents == null;
               return (
                 <label
                   key={opt.value}
@@ -191,7 +245,7 @@ export function CheckoutForm({ rates }: { rates: RatesByWilaya }) {
                     </span>
                   </span>
                   <span className="text-sm font-semibold">
-                    {!wilayaCode ? "" : unavailable ? "N/A" : opt.cents != null ? formatMoney(opt.cents) : ""}
+                    {!rate ? "" : unavailable ? "N/A" : formatMoney(opt.cents!)}
                   </span>
                 </label>
               );
@@ -231,13 +285,13 @@ export function CheckoutForm({ rates }: { rates: RatesByWilaya }) {
         </ul>
         <div className="space-y-1 border-t pt-4 text-sm">
           <div className="flex justify-between"><span>Subtotal</span><span>{formatMoney(subtotalCents)}</span></div>
-          <div className="flex justify-between"><span>Delivery</span><span>{shippingCents != null ? formatMoney(shippingCents) : "Choose a wilaya"}</span></div>
+          <div className="flex justify-between"><span>Delivery</span><span>{shippingCents != null ? formatMoney(shippingCents) : "Choose a delivery option"}</span></div>
         </div>
         <div className="flex justify-between border-t pt-4 text-lg font-bold">
           <span>To pay on delivery</span>
-          <span>{formatMoney(subtotalCents + (shippingCents ?? 0))}</span>
+          <span>{shippingCents != null ? formatMoney(subtotalCents + shippingCents) : "—"}</span>
         </div>
-        <Button type="submit" disabled={pending} className="h-12 w-full rounded-full">
+        <Button type="submit" disabled={pending || shippingCents == null} className="h-12 w-full rounded-full">
           {pending ? "Placing order…" : "Confirm order"}
         </Button>
         <p className="text-center text-xs text-muted-foreground">We&apos;ll call you to confirm before shipping. Pay cash when it arrives.</p>

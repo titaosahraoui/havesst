@@ -59,6 +59,17 @@ export type ShippingRate = {
   updated_at: string;
 };
 
+export type CourierCoverage = {
+  courier: CourierId;
+  wilaya_code: number;
+  commune_id: number;
+  home_available: boolean;
+  desk_available: boolean;
+  home_cents: number | null;
+  desk_cents: number | null;
+  is_active: boolean;
+};
+
 export type Category = {
   id: string;
   name: string;
@@ -139,6 +150,7 @@ export type Order = {
   risk_flags: RiskFlag[];
   last_call_outcome: CallOutcome | null;
   call_count: number;
+  requested_courier: CourierId | null;
   courier: CourierId | null;
   courier_tracking: string | null;
   courier_shipment_id: string | null;
@@ -200,6 +212,7 @@ export type Database = {
       customers: Table<Customer, "phone" | "full_name">;
       wilayas: Table<WilayaRow, "code" | "name_fr" | "name_ar">;
       shipping_rates: Table<ShippingRate, "wilaya_code">;
+      courier_coverage: Table<CourierCoverage, "courier" | "wilaya_code" | "commune_id">;
       orders: Table<
         Order,
         | "customer_name"
@@ -237,6 +250,10 @@ export type Database = {
         Args: { p_customer: CheckoutCustomerPayload; p_items: CheckoutItemPayload[] };
         Returns: { new_order_id: string; new_reference: string; new_total_cents: number }[];
       };
+      delivery_offers: {
+        Args: { p_wilaya_code: number; p_commune_id: number; p_couriers: CourierId[] };
+        Returns: { courier: CourierId; home_cents: number | null; desk_cents: number | null }[];
+      };
     };
     Enums: {
       app_role: AppRole;
@@ -259,6 +276,9 @@ export type CheckoutCustomerPayload = {
   commune_id: number;
   commune_name: string;
   delivery_type: DeliveryType;
+  requested_courier: CourierId;
+  quoted_shipping_cents: number;
+  quoted_total_cents: number;
   address_line1: string | null;
   address_line2: string | null;
   notes: string | null;

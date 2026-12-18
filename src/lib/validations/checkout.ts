@@ -42,6 +42,11 @@ export const cartItemSchema = z.object({
 export const checkoutSchema = z.object({
   customer: checkoutCustomerSchema,
   items: z.array(cartItemSchema).min(1, "Your bag is empty").max(50),
+  quote: z.object({
+    courier: z.enum(["yalidine", "zr", "noest", "test"]),
+    shippingCents: z.number().int().min(0).max(2147483647),
+    totalCents: z.number().int().min(0).max(2147483647),
+  }),
 });
 
 export type CheckoutCustomer = z.input<typeof checkoutCustomerSchema>;

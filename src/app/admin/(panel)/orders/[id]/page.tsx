@@ -168,6 +168,7 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
             <CardHeader><CardTitle>Delivery</CardTitle></CardHeader>
             <CardContent className="space-y-1 text-sm">
               <p className="font-semibold">{deliveryLabel[order.delivery_type]}</p>
+              {order.requested_courier ? <p>Requested courier: {COURIER_LABELS[order.requested_courier]}</p> : null}
               <p>{String(order.wilaya_code).padStart(2, "0")} {order.wilaya_name}, {order.commune_name}</p>
               {order.address_line1 ? <p>{order.address_line1}</p> : null}
               {order.address_line2 ? <p className="text-muted-foreground">{order.address_line2}</p> : null}
@@ -185,6 +186,7 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
                 wilayaCode={order.wilaya_code}
                 communeName={order.commune_name}
                 couriers={configuredCouriers()}
+                requestedCourier={order.requested_courier}
                 shipment={
                   order.courier
                     ? { courier: order.courier, courierLabel: COURIER_LABELS[order.courier], tracking: order.courier_tracking, status: order.courier_status, statusAt: order.courier_status_at }
