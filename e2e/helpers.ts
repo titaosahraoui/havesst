@@ -7,6 +7,7 @@ export async function placeOrder(page: Page, phone: string, name = "E2E Buyer", 
   await page.goto("/products/courage-tee");
   await page.getByRole("button", { name: "M", exact: true }).first().click();
   await page.getByRole("button", { name: "Add to bag" }).click();
+  await expect(page.getByText("Added to your bag")).toBeVisible();
 
   await page.goto("/checkout");
   await page.getByLabel("Full name").fill(name);
