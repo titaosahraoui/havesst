@@ -28,19 +28,21 @@ export async function generateMetadata({ params }: PageProps<"/products/[slug]">
   };
 }
 
-export default function ProductPage({ params }: PageProps<"/products/[slug]">) {
+export default function ProductPage({ params, searchParams }: PageProps<"/products/[slug]">) {
   return (
     <div className="mx-auto max-w-[1440px] px-5 pb-24 pt-24 md:px-10">
       <Suspense fallback={<ProductSkeleton />}>
-        <ProductContent params={params} />
+        <ProductContent params={params} searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "params">) {
+async function ProductContent({ params, searchParams }: Pick<PageProps<"/products/[slug]">, "params" | "searchParams">) {
   await connection(); // live stock and prices
   const { slug } = await params;
+  const { color } = await searchParams;
+  const initialColour = typeof color === "string" ? color : undefined;
   const supabase = await createClient();
 
   const { data: product } = await supabase
@@ -87,7 +89,7 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
   return (
     <>
       <ProductJsonLd product={data} />
-      <ProductView product={data} whatsappUrl={whatsappUrl} />
+      <ProductView key={JSON.stringify([slug, initialColour])} product={data} whatsappUrl={whatsappUrl} initialColour={initialColour} />
     </>
   );
 }

@@ -2,11 +2,14 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { ProductGrid, ProductGridSkeleton } from "@/components/products/product-grid";
+import { ColorwayCards } from "@/components/storefront/colorway-cards";
 import { ColorwayRail } from "@/components/storefront/colorway-rail";
 import { Hero } from "@/components/storefront/hero";
 import { getSeoCatalog, siteUrl } from "@/lib/store/catalog";
+import { createPublicClient } from "@/lib/supabase/public";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
@@ -46,7 +49,11 @@ export default function HomePage() {
         </Suspense>
       </section>
 
-      <ColorwayRail />
+      <ColorwayRail>
+        <Suspense fallback={<ColorwayCards />}>
+          <ShoppableColorways />
+        </Suspense>
+      </ColorwayRail>
 
       <section aria-labelledby="campaign-title" className="bg-hv-green-ink text-white">
         <div className="mx-auto grid max-w-[1440px] items-center gap-10 px-5 py-16 md:grid-cols-[0.95fr_1fr] md:gap-16 md:px-10 md:py-24">
@@ -80,6 +87,26 @@ export default function HomePage() {
       </section>
     </>
   );
+}
+
+async function ShoppableColorways() {
+  await connection(); // campaign availability follows live stock
+  const { data, error } = await createPublicClient()
+    .from("products")
+    .select("slug, product_variants(color_name)")
+    .eq("slug", "urban-legacy-hoodie")
+    .eq("status", "active")
+    .eq("product_variants.is_active", true)
+    .gt("product_variants.stock", 0)
+    .maybeSingle();
+
+  if (error) return <ColorwayCards shopLinks={null} />;
+
+  const product = data as unknown as { slug: string; product_variants: { color_name: string | null }[] } | null;
+  const shopLinks = Object.fromEntries(product?.product_variants.flatMap(({ color_name }) => color_name
+    ? [[color_name, `/products/${product.slug}?${new URLSearchParams({ color: color_name })}`]]
+    : []) ?? []);
+  return <ColorwayCards shopLinks={shopLinks} />;
 }
 
 function CampaignLink({ productSlug }: { productSlug?: string }) {

@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -23,24 +23,28 @@ export type ProductViewData = {
   images: { url: string; alt: string; color: string | null }[];
 };
 
-export function ProductView({ product, whatsappUrl }: { product: ProductViewData; whatsappUrl?: string | null }) {
+export function ProductView({ product, whatsappUrl, initialColour }: { product: ProductViewData; whatsappUrl?: string | null; initialColour?: string }) {
   const router = useRouter();
+  const reduceMotion = useReducedMotion();
   const colours = useMemo(() => {
     const seen = new Map<string, string | null>();
     for (const v of product.variants) if (v.color && !seen.has(v.color)) seen.set(v.color, v.hex);
     return [...seen].map(([name, hex]) => ({ name, hex }));
   }, [product.variants]);
 
-  const [colour, setColour] = useState<string | null>(colours[0]?.name ?? null);
+  const [colour, setColour] = useState<string | null>(initialColour ?? colours[0]?.name ?? null);
   const [variantId, setVariantId] = useState<string | null>(null);
 
-  const forColour = product.variants.filter((v) => !colour || v.color === colour);
+  const forColour = product.variants.filter((v) => colour === null || v.color === colour);
   const selected = forColour.find((v) => v.id === variantId) ?? (forColour.length === 1 ? forColour[0] : undefined);
+  const colourUnavailable = colour !== null && forColour.length === 0;
+  const soldOut = !forColour.some((v) => v.stock > 0) || selected?.stock === 0;
   const images = product.images.filter((i) => !i.color || i.color === colour);
-  const gallery = images.length ? images : product.images;
+  const gallery = images.length || colourUnavailable ? images : product.images;
   const price = selected?.priceCents ?? product.priceCents;
 
   function addToBag() {
+    if (soldOut) return;
     if (!selected) {
       toast.error("Choose a size first");
       return;
@@ -66,10 +70,10 @@ export function ProductView({ product, whatsappUrl }: { product: ProductViewData
         <AnimatePresence mode="wait">
           <motion.div
             key={gallery[0]?.url ?? "empty"}
-            initial={{ opacity: 0, scale: 0.98 }}
+            initial={reduceMotion ? false : { opacity: 0, scale: 0.98 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: reduceMotion ? 0 : 0.45, ease: [0.22, 1, 0.36, 1] }}
             className="overflow-hidden rounded-[2rem] bg-hv-studio"
           >
             {gallery[0] ? (
@@ -101,7 +105,7 @@ export function ProductView({ product, whatsappUrl }: { product: ProductViewData
 
         {colours.length > 0 ? (
           <div className="mt-8">
-            <p className="type-eyebrow text-[0.65rem]">Colour: <span className="text-muted-foreground">{colour}</span></p>
+            <p className="type-eyebrow text-[0.65rem]">Colour: <span className="text-muted-foreground">{colourUnavailable ? "Unavailable" : colour}</span></p>
             <div className="mt-3 flex flex-wrap gap-2.5">
               {colours.map((c) => (
                 <button
@@ -122,6 +126,10 @@ export function ProductView({ product, whatsappUrl }: { product: ProductViewData
               ))}
             </div>
           </div>
+        ) : null}
+
+        {colourUnavailable ? (
+          <p className="mt-3 text-sm text-muted-foreground" role="status">This colourway is unavailable. {colours.length ? "Choose another colour." : <Link className="underline" href={`/products/${product.slug}`}>View available options</Link>}</p>
         ) : null}
 
         {forColour.some((v) => v.size) ? (
@@ -154,8 +162,8 @@ export function ProductView({ product, whatsappUrl }: { product: ProductViewData
           </div>
         ) : null}
 
-        <Button onClick={addToBag} disabled={selected?.stock === 0} className="mt-10 h-14 w-full rounded-full type-eyebrow text-xs">
-          {selected?.stock === 0 ? "Sold out" : "Add to bag"}
+        <Button onClick={addToBag} disabled={soldOut} className="mt-10 h-14 w-full rounded-full type-eyebrow text-xs">
+          {soldOut ? "Sold out" : "Add to bag"}
         </Button>
         <p className="mt-3 text-center text-sm text-muted-foreground">Cash on delivery · Delivery to all 69 wilayas</p>
         {whatsappUrl ? (
