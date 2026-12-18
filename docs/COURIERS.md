@@ -61,8 +61,22 @@ account yet**. Before your first real orders, for each courier you use:
 
 ## For developers
 
+- Checkout shows a courier only when its credentials are configured and an active
+  `courier_coverage` row matches the customer's wilaya and commune. Coverage is
+  maintained by the owner in Supabase after verifying the carrier's service area.
+  Use the commune IDs in `public/geo/communes/<wilaya>.json`. Enable each delivery
+  mode with `home_available` or `desk_available`, then set `is_active` to true.
+  The existing admin Delivery fees editor controls wilaya availability and default
+  customer prices. Optional `home_cents` and `desk_cents` coverage values override
+  those prices for an individual courier and destination. Blank wilaya fees disable
+  the corresponding mode. Fees are in centimes.
+- Migration `0011_courier_delivery_offers.sql` adds coverage and the requested
+  courier to orders. Live coverage starts empty until verified and configured.
+  The agreed delivery fee and COD total are stored on the order when checkout
+  succeeds; the requested courier is kept separately from shipment assignment.
 - Code: `src/lib/couriers/` (one file per courier, same `Courier` interface),
   actions in `src/actions/admin/courier.ts`, label route `/admin/courier/label/[orderId]`.
-- `COURIER_TEST_MODE=true` enables a fake "Test courier" that never calls the
-  network (used by the e2e tests; a commune named `Nowhere` is refused on purpose).
-  Never set it in production.
+- `COURIER_TEST_MODE=true` enables a fake "Test courier" against a local Supabase
+  stack. The local seed provides home and/or stop-desk coverage in Ain Benian,
+  Ain Taya, Alger Centre and Bab Ezzouar. Bab El Oued is intentionally inactive.
+  The fake courier never calls the network and refuses a shipment to `Nowhere`.

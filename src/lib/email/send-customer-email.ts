@@ -4,6 +4,7 @@ import CustomerOrderEmail from "@emails/customer-order";
 import { publicEnv } from "@/lib/env.public";
 import { serverEnv } from "@/lib/env.server";
 import { formatMoney } from "@/lib/money";
+import { COURIER_LABELS } from "@/lib/couriers";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export type CustomerEmailKind = "received" | "confirmed";
@@ -49,7 +50,10 @@ export async function sendCustomerEmail(orderId: string, kind: CustomerEmailKind
           kind,
           reference: order.reference,
           customerName: order.customer_name,
-          delivery: order.delivery_type === "home" ? "Home delivery" : "Pickup at the courier's stop-desk",
+          delivery: [
+            order.delivery_type === "home" ? "Home delivery" : "Pickup at the courier's stop-desk",
+            order.requested_courier ? COURIER_LABELS[order.requested_courier] : null,
+          ].filter(Boolean).join(" · "),
           address,
           items: items.map((i) => ({ name: i.product_name, variant: i.variant_label, quantity: i.quantity, lineTotal: money(i.line_total_cents) })),
           subtotal: money(order.subtotal_cents),

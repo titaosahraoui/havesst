@@ -5,6 +5,8 @@ import { TrackOrderLink } from "@/components/checkout/track-order-link";
 import { WhatsAppLink } from "@/components/storefront/whatsapp-link";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/money";
+import { COURIER_LABELS } from "@/lib/couriers";
+import type { CourierId } from "@/types/database";
 
 export const metadata: Metadata = { title: "Order received", robots: { index: false } };
 
@@ -29,10 +31,13 @@ async function Summary({ searchParams }: Pick<PageProps<"/checkout/success">, "s
   const params = await searchParams;
   const ref = typeof params.ref === "string" ? params.ref : null;
   const total = typeof params.total === "string" ? Number(params.total) : NaN;
+  const courier = typeof params.courier === "string" && Object.hasOwn(COURIER_LABELS, params.courier)
+    ? COURIER_LABELS[params.courier as CourierId] : null;
   return (
     <div className="mt-6 space-y-2 text-muted-foreground">
       {ref ? <p>Your order number is <span className="font-mono font-semibold text-foreground">{ref}</span>.</p> : null}
       <p>We&apos;ll call you shortly to confirm your order before it ships.</p>
+      {courier ? <p>Requested courier: <span className="font-semibold text-foreground">{courier}</span></p> : null}
       {Number.isFinite(total) ? <p>Amount to pay on delivery: <span className="font-semibold text-foreground">{formatMoney(total)}</span></p> : null}
     </div>
   );

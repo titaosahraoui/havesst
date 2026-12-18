@@ -22,6 +22,7 @@ export function CourierCard({
   wilayaCode,
   communeName,
   couriers,
+  requestedCourier,
   shipment,
   error,
 }: {
@@ -31,6 +32,7 @@ export function CourierCard({
   wilayaCode: number;
   communeName: string;
   couriers: CourierOption[];
+  requestedCourier: CourierId | null;
   shipment: Shipment | null;
   error: string | null;
 }) {
@@ -50,7 +52,7 @@ export function CourierCard({
       </p>
     );
   }
-  return <SendForm orderId={orderId} deliveryType={deliveryType} wilayaCode={wilayaCode} communeName={communeName} couriers={couriers} lastError={error} />;
+  return <SendForm orderId={orderId} deliveryType={deliveryType} wilayaCode={wilayaCode} communeName={communeName} couriers={couriers} requestedCourier={requestedCourier} lastError={error} />;
 }
 
 function SendForm({
@@ -59,6 +61,7 @@ function SendForm({
   wilayaCode,
   communeName,
   couriers,
+  requestedCourier,
   lastError,
 }: {
   orderId: string;
@@ -66,9 +69,10 @@ function SendForm({
   wilayaCode: number;
   communeName: string;
   couriers: CourierOption[];
+  requestedCourier: CourierId | null;
   lastError: string | null;
 }) {
-  const [courier, setCourier] = useState<CourierId>(couriers[0].id);
+  const [courier, setCourier] = useState<CourierId>(couriers.find((option) => option.id === requestedCourier)?.id ?? couriers[0].id);
   const [commune, setCommune] = useState(communeName);
   const [weight, setWeight] = useState("1");
   const [desks, setDesks] = useState<{ id: string; name: string; address?: string | null }[] | null>(null);

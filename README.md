@@ -54,7 +54,7 @@ non-local Supabase address, and emails are skipped (`EMAIL_DRY_RUN`).
 
 ## How an order flows
 
-`checkout form` (cash on delivery, wilaya + commune, home or stop-desk) → `placeOrder` server action (Zod, commune checked against wilaya) → `place_order()` SQL function (re-prices from the DB, adds the wilaya's delivery fee,
+`checkout form` (cash on delivery, wilaya + commune, eligible courier and home or stop-desk quote) → `placeOrder` server action (Zod, commune checked against wilaya, courier configuration checked) → `place_order()` SQL function (validates coverage, delivery fee and COD total against current DB prices,
 locks + decrements stock, snapshots name/price into `order_items`, one transaction) → response to customer →
 **after** the response, `sendOrderNotification()` emails you via Resend and records `sent` / `failed` on the
 order, so a failed email never loses an order and can be retried.

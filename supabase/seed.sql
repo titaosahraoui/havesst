@@ -116,3 +116,13 @@ from (values
 ) as v(slug, sku, color_name, color_hex, size, sort_order)
 join public.products p on p.slug = v.slug
 on conflict (sku) do nothing;
+
+-- Local courier fixtures. These are only offered when the fake courier is enabled
+-- against a local database; the live coverage table starts empty.
+insert into public.courier_coverage (courier, wilaya_code, commune_id, home_available, desk_available, is_active)
+values ('test', 16, 483, true, true, true),  -- Ain Benian
+       ('test', 16, 484, true, false, true), -- Ain Taya (home only)
+       ('test', 16, 485, false, true, true), -- Alger Centre (stop-desk only)
+       ('test', 16, 486, true, true, false), -- Bab El Oued (inactive)
+       ('test', 16, 487, true, true, true)   -- Bab Ezzouar
+on conflict do nothing;
