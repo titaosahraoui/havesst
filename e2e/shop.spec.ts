@@ -25,6 +25,132 @@ test.describe("shop", () => {
     await expect(page.getByRole("button", { name: "Add to bag" })).toBeVisible();
   });
 
+  test("a campaign colourway opens the hoodie with that colour selected", async ({ page }) => {
+    await page.goto("/");
+    const rail = page.getByRole("region", { name: "Urban Legacy colourways" });
+    const purple = rail.getByRole("link", { name: "Shop Pastel Purple" });
+    await expect(purple).toBeVisible();
+    await purple.click();
+    await expect(page).toHaveURL(/\/products\/urban-legacy-hoodie\?color=Pastel(?:%20|\+)Purple$/);
+    await expect(page.getByRole("button", { name: "Pastel Purple" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("img", { name: "Urban Legacy hoodie in Pastel Purple" })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Pastel Purple" })).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "M", exact: true }).click();
+    await page.getByRole("button", { name: "Add to bag" }).click();
+    await page.goto("/cart");
+    await expect(page.getByText("Pastel Purple / M")).toBeVisible();
+  });
+
+  test("unavailable campaign colourways cannot be shopped, even from a stale link", async ({ page }) => {
+    assertLocalSupabase(env.supabaseUrl);
+    const db = createClient(env.supabaseUrl, env.secretKey, { auth: { persistSession: false } });
+    const { data: product, error: productError } = await db.from("products").select("id, status").eq("slug", "urban-legacy-hoodie").single();
+    if (productError) throw productError;
+    const { data: variants, error: variantError } = await db.from("product_variants")
+      .select("id, stock, is_active, color_name").eq("product_id", product.id).in("color_name", ["Cherry Red", "Pastel Purple", "Orange"]);
+    if (variantError) throw variantError;
+
+    try {
+      const changes = await Promise.all([
+        db.from("product_variants").update({ stock: 0 }).eq("product_id", product.id).eq("color_name", "Cherry Red"),
+        db.from("product_variants").update({ is_active: false }).eq("product_id", product.id).eq("color_name", "Pastel Purple"),
+        db.from("product_variants").update({ color_name: "E2E Renamed Orange" }).eq("product_id", product.id).eq("color_name", "Orange"),
+      ]);
+      for (const { error } of changes) if (error) throw error;
+
+      await page.goto("/");
+      const rail = page.getByRole("region", { name: "Urban Legacy colourways" });
+      await expect(rail.getByRole("link", { name: "Shop Forest Green" })).toBeVisible();
+      for (const colour of ["Cherry Red", "Pastel Purple", "Orange"]) {
+        const card = rail.getByRole("figure").filter({ hasText: colour });
+        await expect(card).toContainText("Not available to shop");
+        await expect(card.getByRole("link")).toHaveCount(0);
+        await page.goto(`/products/urban-legacy-hoodie?color=${encodeURIComponent(colour)}`);
+        await expect(page.getByRole("button", { name: "Sold out" })).toBeDisabled();
+        await page.goto("/");
+      }
+
+      const { error: draftError } = await db.from("products").update({ status: "draft" }).eq("id", product.id);
+      if (draftError) throw draftError;
+      await page.reload();
+      await expect(rail.getByText("Checking availability…")).toHaveCount(0);
+      await expect(rail.getByText("Not available to shop").first()).toBeVisible();
+      await expect(rail.getByRole("link")).toHaveCount(0);
+    } finally {
+      const restored = await Promise.all([
+        db.from("products").update({ status: product.status }).eq("id", product.id),
+        ...variants.map(({ id, ...original }) => db.from("product_variants").update(original).eq("id", id)),
+      ]);
+      for (const { error } of restored) if (error) throw error;
+    }
+  });
+
+  test("campaign navigation works with desktop controls and the keyboard", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    const rail = page.getByRole("region", { name: "Urban Legacy colourways" });
+    const first = rail.getByRole("img", { name: "Urban Legacy hoodie in Forest Green" });
+    const last = rail.getByRole("img", { name: "Urban Legacy hoodie in Dark Gray" });
+    const previous = page.getByRole("button", { name: "Previous colourway" });
+    const next = page.getByRole("button", { name: "Next colourway" });
+    await expect(rail.getByRole("link", { name: "Shop Forest Green" })).toBeVisible();
+    await rail.scrollIntoViewIfNeeded();
+    await expect(first).toBeInViewport({ ratio: 0.5 });
+    await expect(previous).toBeDisabled();
+    await next.click();
+    await rail.scrollIntoViewIfNeeded();
+    await expect(first).not.toBeInViewport({ ratio: 0.5 });
+    await previous.click();
+    await rail.scrollIntoViewIfNeeded();
+    await expect(first).toBeInViewport({ ratio: 0.5 });
+
+    await rail.focus();
+    await rail.press("End");
+    await expect(last).toBeInViewport({ ratio: 0.5 });
+    await expect(next).toBeDisabled();
+    await rail.press("Home");
+    await expect(first).toBeInViewport({ ratio: 0.5 });
+    await rail.press("ArrowRight");
+    await expect(first).not.toBeInViewport({ ratio: 0.5 });
+    await rail.press("ArrowLeft");
+    await expect(first).toBeInViewport({ ratio: 0.5 });
+  });
+
+  test.describe("mobile colourways", () => {
+    test.use({ viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
+
+    test("shoppers can swipe through the campaign and shop with reduced motion", async ({ page }) => {
+      await page.goto("/");
+      const rail = page.getByRole("region", { name: "Urban Legacy colourways" });
+      const first = rail.getByRole("img", { name: "Urban Legacy hoodie in Forest Green" });
+      const purple = rail.getByRole("link", { name: "Shop Pastel Purple" });
+      await expect(purple).toBeVisible();
+      await rail.scrollIntoViewIfNeeded();
+      await expect(first).toBeInViewport({ ratio: 0.5 });
+      await expect(rail).toHaveCSS("scroll-behavior", "auto");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+
+      const bounds = await rail.boundingBox();
+      if (!bounds) throw new Error("Colourway rail is not visible");
+      const startX = bounds.x + bounds.width - 30;
+      const endX = bounds.x + 30;
+      const y = bounds.y + 100;
+      const touch = await page.context().newCDPSession(page);
+      await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: startX, y }] });
+      for (let step = 1; step <= 6; step++) {
+        await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: startX + (endX - startX) * step / 6, y }] });
+      }
+      await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await touch.detach();
+
+      await expect(first).not.toBeInViewport({ ratio: 0.5 });
+      await expect(purple).toBeInViewport({ ratio: 0.5 });
+      await purple.tap();
+      await expect(page.getByRole("button", { name: "Pastel Purple" })).toHaveAttribute("aria-pressed", "true");
+    });
+  });
+
   test("new arrivals exclude unavailable products and keep missing photos shoppable", async ({ page }) => {
     assertLocalSupabase(env.supabaseUrl);
     const db = createClient(env.supabaseUrl, env.secretKey, { auth: { persistSession: false } });
