@@ -198,6 +198,12 @@ html:has(.storefront-header) {
   }
 }
 
+@media (width < 48rem) {
+  html:has(.mobile-purchase-bar) {
+    scroll-padding-bottom: calc(8rem + env(safe-area-inset-bottom));
+  }
+}
+
 /* Delivery slips (/admin/print/slips): two A4 slips per page. */
 @media print {
   @page {

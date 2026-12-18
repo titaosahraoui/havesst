@@ -40,6 +40,7 @@ export async function saveProduct(id: string | null, values: ProductFormValues):
     collection: v.collection || null,
     description: v.description || null,
     details: v.details,
+    size_guide: v.size_guide === undefined ? undefined : v.size_guide || null,
     price_cents: toCents(v.price),
     compare_at_price_cents: v.compare_at_price == null ? null : toCents(v.compare_at_price),
     status: v.status,

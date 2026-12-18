@@ -9,6 +9,10 @@ export async function placeOrder(page: Page, phone: string, name = "E2E Buyer", 
   await page.getByRole("button", { name: "Add to bag" }).click();
   await expect(page.getByText("Added to your bag")).toBeVisible();
 
+  return checkoutBag(page, phone, name, email);
+}
+
+export async function checkoutBag(page: Page, phone: string, name = "E2E Buyer", email?: string) {
   await page.goto("/checkout");
   await page.getByLabel("Full name").fill(name);
   await page.getByLabel("Phone").fill(phone);

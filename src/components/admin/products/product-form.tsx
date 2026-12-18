@@ -126,6 +126,12 @@ export function ProductForm({ initial, categories }: { initial: ProductFormIniti
             <input type="checkbox" className="size-4 accent-[var(--hv-green)]" {...register("is_featured")} />
             <span><span className="font-medium">Featured</span><span className="block text-muted-foreground">Shown first in the shop</span></span>
           </label>
+          <div className="space-y-2 md:col-span-2">
+            <Label htmlFor="size_guide">Verified size guide <span className="text-muted-foreground">(optional)</span></Label>
+            <p id="size-guide-help" className="text-sm text-muted-foreground">Enter only confirmed measurements for this product. Include units and how the measurements were taken. Leave blank until verified.</p>
+            <Textarea id="size_guide" rows={5} aria-describedby="size-guide-help" aria-invalid={!!errors.size_guide} {...register("size_guide")} />
+            {err("size_guide")}
+          </div>
         </CardContent>
       </Card>
 

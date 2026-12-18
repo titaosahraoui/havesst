@@ -49,7 +49,7 @@ async function ProductContent({ params, searchParams }: Pick<PageProps<"/product
   const { data: product } = await supabase
     .from("products")
     .select(
-      "id, name, slug, collection, description, details, price_cents, compare_at_price_cents, product_variants(id, sku, color_name, color_hex, size, price_cents, stock, is_active, sort_order), product_images(storage_path, alt, color_name, sort_order)",
+      "id, name, slug, collection, description, details, size_guide, price_cents, compare_at_price_cents, product_variants(id, sku, color_name, color_hex, size, price_cents, stock, is_active, sort_order), product_images(storage_path, alt, color_name, sort_order)",
     )
     .eq("slug", slug)
     .eq("status", "active")
@@ -68,6 +68,7 @@ async function ProductContent({ params, searchParams }: Pick<PageProps<"/product
     collection: p.collection,
     description: p.description,
     details: p.details,
+    sizeGuide: p.size_guide,
     priceCents: p.price_cents,
     compareAtCents: p.compare_at_price_cents,
     variants: p.product_variants

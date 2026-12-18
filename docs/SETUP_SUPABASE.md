@@ -55,7 +55,7 @@ You will:
 
 ## 3. Create the database
 
-You'll run 10 files, **in this order**, in the **SQL Editor** (left sidebar).
+You'll run 11 files, **in this order**, in the **SQL Editor** (left sidebar).
 For each file:
 
 1. Open it in your code editor, select all, copy.
@@ -73,7 +73,8 @@ For each file:
 | 7 | `supabase/migrations/0007_tracking_whatsapp.sql` | Order tracking limits, WhatsApp number |
 | 8 | `supabase/migrations/0008_staff_permissions.sql` | Admin vs staff rights |
 | 9 | `supabase/migrations/0009_couriers.sql` | Courier shipments (Yalidine, ZR Express, NOEST) |
-| 10 | `supabase/seed.sql` | The demo catalogue: 3 categories, 6 products |
+| 10 | `supabase/migrations/0010_product_size_guide.sql` | Optional verified product size guides |
+| 11 | `supabase/seed.sql` | The demo catalogue: 3 categories, 6 products |
 
 > **If a file shows an error, stop.** Don't run it again and don't run the next one.
 > Copy the error message and send it to me. Re-running a file that half-worked

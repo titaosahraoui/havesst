@@ -58,6 +58,7 @@ export default async function EditProductPage({ params }: PageProps<"/admin/prod
           collection: p.collection ?? "",
           description: p.description ?? "",
           details_text: p.details.join("\n"),
+          size_guide: p.size_guide ?? "",
           price: p.price_cents / 100,
           compare_at_price: p.compare_at_price_cents == null ? null : p.compare_at_price_cents / 100,
           status: p.status,

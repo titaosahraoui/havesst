@@ -13,6 +13,7 @@ export const productFormSchema = z.object({
   collection: z.string().trim().max(60).optional().or(z.literal("")),
   description: z.string().trim().max(4000).optional().or(z.literal("")),
   details: z.array(z.string().trim().min(1).max(80)).max(12),
+  size_guide: z.string().trim().max(4000).optional(),
   price: z.number().min(0).max(10_000_000),
   compare_at_price: z.number().min(0).max(10_000_000).nullable(),
   status: z.enum(["draft", "active", "archived"]),
