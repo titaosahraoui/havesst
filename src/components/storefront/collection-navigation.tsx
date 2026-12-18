@@ -14,16 +14,17 @@ function revealCollection(rail: HTMLElement, link: HTMLAnchorElement) {
   else if (tab.right > bounds.right) rail.scrollLeft += tab.right - bounds.right + 8;
 }
 
-export function CollectionNavigation({ categories }: { categories: Category[] }) {
-  return <CollectionLinks categories={categories} pathname={usePathname()} />;
+export function CollectionNavigation({ categories, unavailable }: { categories: Category[]; unavailable: boolean }) {
+  const status = unavailable ? "Collections unavailable" : categories.length === 0 ? "No collections yet" : undefined;
+  return <CollectionLinks categories={categories} pathname={usePathname()} status={status} />;
 }
 
 // Keep Shop all available while the catalogue or dynamic pathname is streaming.
 export function CollectionNavigationFallback() {
-  return <CollectionLinks categories={[]} />;
+  return <CollectionLinks categories={[]} status="Loading collections…" />;
 }
 
-function CollectionLinks({ categories, pathname }: { categories: Category[]; pathname?: string }) {
+function CollectionLinks({ categories, pathname, status }: { categories: Category[]; pathname?: string; status?: string }) {
   const nav = useRef<HTMLElement>(null);
   const active = useRef<HTMLAnchorElement>(null);
   const links = [
@@ -47,7 +48,7 @@ function CollectionLinks({ categories, pathname }: { categories: Category[]; pat
   }, [pathname, categories]);
 
   return (
-    <nav ref={nav} aria-label="Shop navigation" data-lenis-prevent className="col-span-2 col-start-1 row-start-2 flex h-14 min-w-0 items-center gap-0.5 overflow-x-auto border-t border-white/15 px-3 py-1 [scrollbar-width:thin] md:col-span-1 md:col-start-2 md:row-start-1 md:mx-5 md:h-16 md:border-0 md:px-2 md:[justify-content:safe_center] lg:gap-2">
+    <nav ref={nav} aria-label="Shop navigation" data-lenis-prevent className="col-span-2 col-start-1 row-start-2 flex h-[var(--storefront-header-collections-height)] min-w-0 items-center gap-0.5 overflow-x-auto border-t border-white/15 px-3 py-1 [scrollbar-width:thin] md:col-span-1 md:col-start-2 md:row-start-1 md:mx-5 md:h-[var(--storefront-header-main-height)] md:border-0 md:px-2 md:[justify-content:safe_center] lg:gap-2">
       {links.map(({ href, label }) => (
         <Link
           key={href}
@@ -57,11 +58,12 @@ function CollectionLinks({ categories, pathname }: { categories: Category[]; pat
           onFocus={(event) => {
             if (nav.current) revealCollection(nav.current, event.currentTarget);
           }}
-          className="flex min-h-11 shrink-0 items-center rounded-full px-2.5 type-eyebrow text-[0.7rem] tracking-[0.12em] whitespace-nowrap text-white/85 hover:bg-white/10 hover:text-white focus-visible:outline-offset-[-3px] aria-[current=page]:bg-hv-bone aria-[current=page]:text-hv-green-ink aria-[current=page]:focus-visible:outline-hv-green md:px-3"
+          className="flex min-h-11 max-w-full shrink-0 items-center rounded-full px-2 text-center type-eyebrow text-[0.7rem] leading-tight tracking-[0.12em] [overflow-wrap:anywhere] text-white/85 hover:bg-white/10 hover:text-white focus-visible:outline-offset-[-3px] aria-[current=page]:bg-hv-bone aria-[current=page]:text-hv-green-ink aria-[current=page]:focus-visible:outline-hv-green md:px-3"
         >
           {label}
         </Link>
       ))}
+      {status && <span role="status" className="shrink-0 px-2 text-xs text-white/75">{status}</span>}
     </nav>
   );
 }

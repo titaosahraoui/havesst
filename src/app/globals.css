@@ -186,12 +186,15 @@
 
 /* Keep keyboard focus, fragment links and navigation scroll targets below the sticky header. */
 html:has(.storefront-header) {
-  scroll-padding-top: calc(7.5rem + env(safe-area-inset-top));
+  --storefront-header-main-height: 4rem;
+  --storefront-header-collections-height: 3.5rem;
+  --storefront-header-height: calc(var(--storefront-header-main-height) + var(--storefront-header-collections-height) + env(safe-area-inset-top));
+  scroll-padding-top: var(--storefront-header-height);
 }
 
 @media (width >= 48rem) {
   html:has(.storefront-header) {
-    scroll-padding-top: calc(4rem + env(safe-area-inset-top));
+    --storefront-header-collections-height: 0rem;
   }
 }
 

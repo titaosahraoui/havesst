@@ -257,8 +257,9 @@ test.describe("shop", () => {
   test("collection tabs follow the published catalogue on desktop and mobile", async ({ page }) => {
     assertLocalSupabase(env.supabaseUrl);
     const db = createClient(env.supabaseUrl, env.secretKey, { auth: { persistSession: false } });
+    const accessoryCollection = "Accessories and everyday essentials for the next adventure";
     const { data: categories, error } = await db.from("categories").insert([
-      { name: "Accessories", slug: "e2e-accessories", sort_order: 4 },
+      { name: accessoryCollection, slug: "e2e-accessories", sort_order: 4 },
       { name: "Upcoming collection", slug: "e2e-upcoming", sort_order: 5 },
       { name: "Empty collection", slug: "e2e-empty", sort_order: 6 },
     ]).select("id, slug");
@@ -275,8 +276,9 @@ test.describe("shop", () => {
       await page.goto("/products");
       const navigation = page.getByRole("navigation", { name: "Shop navigation" });
       await expect(navigation.getByRole("link", { name: "Shop all" })).toHaveAttribute("aria-current", "page");
-      await expect(navigation.getByRole("link")).toHaveText(["Shop all", "Hoodies", "T-Shirts", "Caps", "Accessories"]);
-      await expect(navigation.getByRole("link", { name: "Accessories" })).toHaveAttribute("href", "/categories/e2e-accessories");
+      await expect(navigation.getByRole("link")).toHaveText(["Shop all", "Hoodies", "T-Shirts", "Caps", accessoryCollection]);
+      const accessories = navigation.getByRole("link", { name: accessoryCollection });
+      await expect(accessories).toHaveAttribute("href", "/categories/e2e-accessories");
       await navigation.getByRole("link", { name: "Hoodies" }).click();
       await expect(page.getByRole("heading", { name: "Hoodies" })).toBeVisible();
       await expect(navigation.getByRole("link", { name: "Hoodies" })).toHaveAttribute("aria-current", "page");
@@ -290,13 +292,36 @@ test.describe("shop", () => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
       await caps.focus();
       await page.keyboard.press("Tab");
-      await expect(navigation.getByRole("link", { name: "Accessories" })).toBeFocused();
-      await expect(navigation.getByRole("link", { name: "Accessories" })).toBeInViewport({ ratio: 1 });
+      await expect(accessories).toBeFocused();
+      await expect(accessories).toBeInViewport({ ratio: 1 });
     } finally {
       const { error: productError } = await db.from("products").delete().in("slug", products.map(({ slug }) => slug));
       if (productError) throw productError;
       const { error: categoryError } = await db.from("categories").delete().in("id", categories.map(({ id }) => id));
       if (categoryError) throw categoryError;
+    }
+  });
+
+  test("Shop all and the bag remain available when there are no active collections", async ({ page }) => {
+    assertLocalSupabase(env.supabaseUrl);
+    const db = createClient(env.supabaseUrl, env.secretKey, { auth: { persistSession: false } });
+    const { data: products, error } = await db.from("products").select("id").eq("status", "active");
+    if (error) throw error;
+    const ids = products.map(({ id }) => id);
+
+    try {
+      const { error: updateError } = await db.from("products").update({ status: "draft" }).in("id", ids);
+      if (updateError) throw updateError;
+      await page.setViewportSize({ width: 360, height: 800 });
+      await page.goto("/products");
+      const navigation = page.getByRole("navigation", { name: "Shop navigation" });
+      await expect(navigation.getByRole("status")).toHaveText("No collections yet");
+      await expect(navigation.getByRole("link")).toHaveText(["Shop all"]);
+      await expect(navigation.getByRole("link", { name: "Shop all" })).toHaveAttribute("aria-current", "page");
+      await expect(page.getByRole("banner").getByRole("link", { name: /Bag/ })).toBeInViewport();
+    } finally {
+      const { error: restoreError } = await db.from("products").update({ status: "active" }).in("id", ids);
+      if (restoreError) throw restoreError;
     }
   });
 
