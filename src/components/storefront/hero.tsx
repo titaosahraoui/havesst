@@ -1,58 +1,79 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
-import { motion, useScroll, useTransform, useReducedMotion } from "motion/react";
-import { useRef } from "react";
+import { ArrowDown, ArrowUpRight, Pause, Play } from "lucide-react";
+import { useRef, useState, useSyncExternalStore } from "react";
 
-// Full-bleed campaign video, slow parallax and a staggered wide headline.
+const motionQuery = "(prefers-reduced-motion: no-preference)";
+const poster = "/brand/videos/rul3ue9t7oo3-poster.jpg";
+
+function subscribeToMotionPreference(onChange: () => void) {
+  const media = window.matchMedia(motionQuery);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+
 export function Hero() {
-  const ref = useRef<HTMLElement>(null);
-  const reduce = useReducedMotion();
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
-  const scale = useTransform(scrollYProgress, [0, 1], [1, reduce ? 1 : 1.12]);
-  const fade = useTransform(scrollYProgress, [0, 0.7], [1, 0]);
+  const video = useRef<HTMLVideoElement>(null);
+  const allowMotion = useSyncExternalStore(subscribeToMotionPreference, () => window.matchMedia(motionQuery).matches, () => false);
+  const [playing, setPlaying] = useState(false);
+  const [videoFailed, setVideoFailed] = useState(false);
 
-  const words = ["Wear", "your", "narrative"];
+  function toggleVideo() {
+    if (!video.current) return;
+    if (video.current.paused) {
+      void video.current.play().catch(() => setPlaying(false));
+    } else {
+      video.current.pause();
+    }
+  }
 
   return (
-    <section ref={ref} className="relative h-[100svh] min-h-[640px] overflow-hidden bg-hv-green-ink text-white">
-      <motion.video
-        style={{ scale }}
-        className="absolute inset-0 size-full object-cover opacity-70"
-        src="/brand/videos/rul3ue9t7oo3.mp4"
-        poster="/brand/videos/rul3ue9t7oo3-poster.jpg"
-        autoPlay
-        muted
-        loop
-        playsInline
-      />
-      <div className="absolute inset-0 bg-gradient-to-t from-hv-green-ink via-hv-green-ink/30 to-transparent" />
+    <section aria-labelledby="hero-title" className="relative isolate overflow-hidden bg-hv-green-ink text-white md:grid md:min-h-[min(720px,90svh)] md:grid-cols-[1.1fr_1fr]">
+      <div className="absolute inset-0 -z-10 overflow-hidden bg-hv-green-deep md:relative md:col-start-2 md:row-start-1">
+        <div aria-hidden="true" className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${poster})` }} />
+        {allowMotion && !videoFailed && (
+          <video
+            ref={video}
+            className="absolute inset-0 size-full object-cover"
+            src="/brand/videos/rul3ue9t7oo3.mp4"
+            poster={poster}
+            autoPlay
+            muted
+            loop
+            playsInline
+            aria-hidden="true"
+            onPlay={() => setPlaying(true)}
+            onPause={() => setPlaying(false)}
+            onError={() => setVideoFailed(true)}
+          />
+        )}
+        <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-hv-green-ink via-hv-green-ink/75 to-hv-green-ink/15 md:from-hv-green-ink/35 md:via-transparent md:to-transparent" />
+      </div>
 
-      <motion.div style={{ opacity: fade }} className="relative z-10 mx-auto flex h-full max-w-[1440px] flex-col justify-end px-5 pb-16 md:px-10 md:pb-24">
-        <p className="type-eyebrow mb-6 text-hv-lime">FW26/27 · Urban Legacy</p>
-        <h1 className="type-display text-[13vw] leading-[0.9] md:text-[8.5vw]">
-          {words.map((w, i) => (
-            <span key={w} className="block overflow-hidden">
-              <motion.span
-                className="block"
-                initial={reduce ? false : { y: "110%" }}
-                animate={{ y: 0 }}
-                transition={{ duration: 1, delay: 0.15 + i * 0.12, ease: [0.22, 1, 0.36, 1] }}
-              >
-                {w}
-              </motion.span>
-            </span>
-          ))}
+      <div className="relative flex min-h-[min(640px,100svh)] flex-col justify-end px-5 pt-28 pb-16 md:col-start-1 md:row-start-1 md:justify-center md:py-28 md:pr-8 md:pl-10 xl:pl-[max(2.5rem,calc((100vw-1360px)/2))]">
+        <p className="type-eyebrow text-hv-lime">FW26/27 · Urban Legacy</p>
+        <h1 id="hero-title" className="type-display mt-6 text-[clamp(2rem,9.5vw,4rem)] leading-[1.08] md:text-[clamp(2rem,4.7vw,5rem)]">
+          <span className="block">Wear</span>{" "}
+          <span className="block">your</span>{" "}
+          <span className="block">narrative</span>
         </h1>
-        <div className="mt-10 flex flex-wrap items-center gap-4">
-          <Link href="/products" className="rounded-full bg-white px-7 py-4 type-eyebrow text-hv-green-ink transition-transform hover:scale-[1.03]">
-            Shop the drop
+        <p className="mt-6 max-w-sm text-base leading-relaxed text-white/85">Heavyweight cotton. Oversized fits. Express yourself in every colour.</p>
+        <div className="mt-8 flex flex-wrap items-center gap-3">
+          <Link href="/products" className="inline-flex min-h-12 items-center gap-3 rounded-full bg-hv-bone px-6 py-4 type-eyebrow text-hv-green-ink hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+            Shop the drop <ArrowUpRight size={18} aria-hidden="true" />
           </Link>
-          <Link href="/categories/hoodies" className="rounded-full border border-white/40 px-7 py-4 type-eyebrow transition-colors hover:bg-white/10">
-            15 colourways
-          </Link>
+          <a href="#new-arrivals" className="inline-flex min-h-12 items-center gap-2 rounded-full border border-white/65 px-5 py-4 type-eyebrow hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+            New arrivals <ArrowDown size={16} aria-hidden="true" />
+          </a>
         </div>
-      </motion.div>
+      </div>
+
+      {allowMotion && !videoFailed && (
+        <button type="button" onClick={toggleVideo} aria-label={playing ? "Pause campaign film" : "Play campaign film"} className="absolute right-5 bottom-5 z-10 flex size-11 items-center justify-center rounded-full border border-white/70 bg-hv-green-ink/80 text-white hover:bg-hv-green-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white md:right-10 md:bottom-10">
+          {playing ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
+        </button>
+      )}
     </section>
   );
 }

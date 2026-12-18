@@ -1,5 +1,4 @@
 import Image from "next/image";
-import { Reveal } from "@/components/animations/reveal";
 
 const colourways = [
   ["Forest Green", "z1i759tdvq5h"],
@@ -15,29 +14,29 @@ const colourways = [
 // Mirrors the campaign's rounded white "card on studio grey" layout.
 export function ColorwayRail() {
   return (
-    <section className="bg-hv-studio py-24 md:py-32">
+    <section aria-labelledby="colourways-title" className="bg-hv-studio py-16 md:py-24">
       <div className="mx-auto max-w-[1440px] px-5 md:px-10">
-        <Reveal>
+        <div>
           <p className="type-eyebrow text-hv-green">HovestCollection</p>
-          <h2 className="type-headline mt-3 text-5xl text-hv-green-ink md:text-7xl">Urban Legacy</h2>
+          <h2 id="colourways-title" className="type-headline mt-3 text-5xl text-hv-green-ink md:text-7xl">Urban Legacy</h2>
           <p className="mt-4 max-w-md text-muted-foreground">100% premium cotton · 340 GSM · boxy oversized fit · unisex.</p>
-        </Reveal>
+        </div>
       </div>
-      <div className="mt-12 flex snap-x snap-mandatory gap-5 overflow-x-auto px-5 pb-6 md:px-10 [scrollbar-width:none]">
-        {colourways.map(([name, photo], i) => (
-          <Reveal key={photo} delay={i * 0.05} className="w-[72vw] shrink-0 snap-start sm:w-[42vw] lg:w-[24vw]">
-            <figure className="overflow-hidden rounded-[2rem] bg-white">
+      <div tabIndex={0} role="region" aria-label="Urban Legacy colourways" className="mx-auto mt-10 flex max-w-[1440px] snap-x snap-mandatory gap-5 overflow-x-auto scroll-px-5 px-5 pb-6 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-hv-green md:scroll-px-10 md:px-10">
+        {colourways.map(([name, photo]) => (
+          <figure key={photo} className="w-[72vw] shrink-0 snap-start sm:w-[42vw] lg:w-[24vw] xl:max-w-[330px]">
+            <div className="overflow-hidden rounded-[2rem] bg-white">
               <Image
                 src={`/brand/photos/${photo}.webp`}
                 alt={`Urban Legacy hoodie in ${name}`}
                 width={1200}
                 height={1600}
                 sizes="(min-width: 1024px) 24vw, (min-width: 640px) 42vw, 72vw"
-                className="aspect-[3/4] w-full object-cover transition-transform duration-700 ease-hv hover:scale-[1.04]"
+                className="aspect-[3/4] w-full object-cover motion-safe:transition-transform motion-safe:duration-700 motion-safe:ease-hv motion-safe:hover:scale-[1.04]"
               />
-            </figure>
+            </div>
             <figcaption className="type-headline mt-4 text-2xl text-hv-green">{name}</figcaption>
-          </Reveal>
+          </figure>
         ))}
       </div>
     </section>
