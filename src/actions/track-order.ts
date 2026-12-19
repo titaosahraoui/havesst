@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { algerianPhone } from "@/lib/validations/checkout";
-import type { DeliveryType, OrderStatus } from "@/types/database";
+import type { DeliveryType, OrderStatus, PickupDesk } from "@/types/database";
 
 export type TrackedOrder = {
   reference: string;
@@ -18,6 +18,8 @@ export type TrackedOrder = {
   totalCents: number;
   currency: string;
   courier: { name: string; tracking: string } | null;
+  requestedCourier: string | null;
+  desk: PickupDesk | null;
   items: { name: string; variant: string | null; quantity: number }[];
 };
 
@@ -64,7 +66,7 @@ export async function trackOrder(input: { reference: string; phone: string }): P
 
   const { data: order } = await db
     .from("orders")
-    .select("reference, status, created_at, updated_at, delivery_type, wilaya_name, commune_name, total_cents, currency, courier, courier_tracking, order_items(product_name, variant_label, quantity)")
+    .select("reference, status, created_at, updated_at, delivery_type, wilaya_name, commune_name, total_cents, currency, requested_courier, requested_desk, courier, courier_tracking, order_items(product_name, variant_label, quantity)")
     .eq("reference", reference)
     .eq("customer_phone", phone)
     .maybeSingle();
@@ -84,6 +86,8 @@ export async function trackOrder(input: { reference: string; phone: string }): P
       totalCents: order.total_cents,
       currency: order.currency,
       courier: order.courier && order.courier_tracking ? { name: COURIER_NAMES[order.courier], tracking: order.courier_tracking } : null,
+      requestedCourier: order.requested_courier ? COURIER_NAMES[order.requested_courier] : null,
+      desk: order.requested_desk,
       items: items.map((i) => ({ name: i.product_name, variant: i.variant_label, quantity: i.quantity })),
     },
   };

@@ -74,6 +74,22 @@ account yet**. Before your first real orders, for each courier you use:
   courier to orders. Live coverage starts empty until verified and configured.
   The agreed delivery fee and COD total are stored on the order when checkout
   succeeds; the requested courier is kept separately from shipment assignment.
+- Migration `0012_courier_pickup_desks.sql` adds the `courier_desks` directory.
+  Before enabling a real pickup offer, verify agencies against the merchant's
+  authenticated carrier directory. In Supabase, enter the provider's exact
+  `desk_id`, `courier`, `wilaya_code`, `commune_id`, `commune_name`, `name` and
+  `address`. Set `verified_at` to the verification time and `is_active` to true.
+  Deactivate agencies when the carrier withdraws them. Keep these records and
+  the verified `courier_coverage` rows current. Checkout offers active agencies
+  in the destination wilaya, lists agencies in the customer's commune first,
+  and identifies agencies in other communes. A desk-only offer disappears when
+  it has no eligible agencies. Orders retain the exact selected agency details.
+- The local Supabase reset loads `dev-courier-desks.sql` with a sample from the
+  [Yalidine public agency directory](https://www.yalidine.com/nos-agences/) and
+  deterministic fake courier desks derived from those entries. The Yalidine
+  sample is inactive until verified through the merchant account. The same
+  locations are selectable under the Test courier with `COURIER_TEST_MODE=true`
+  on the local stack.
 - Code: `src/lib/couriers/` (one file per courier, same `Courier` interface),
   actions in `src/actions/admin/courier.ts`, label route `/admin/courier/label/[orderId]`.
 - `COURIER_TEST_MODE=true` enables a fake "Test courier" against a local Supabase

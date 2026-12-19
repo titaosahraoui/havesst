@@ -124,6 +124,8 @@ function OrderStatusCard({ order }: { order: TrackedOrder }) {
         <div className="space-y-1">
           <p className="type-eyebrow text-muted-foreground">Delivery</p>
           <p>{order.deliveryType === "home" ? "Home delivery" : "Stop-desk pickup"} · {order.communeName}, {order.wilayaName}</p>
+          {order.requestedCourier ? <p>Requested courier: {order.requestedCourier}</p> : null}
+          {order.desk ? <div><p>Pickup agency: <span className="font-medium">{order.desk.name}</span></p><p>{order.desk.address}, {order.desk.communeName}</p></div> : null}
           {order.courier ? (
             <p>
               Courier: {order.courier.name} · <span className="font-mono">{order.courier.tracking}</span>

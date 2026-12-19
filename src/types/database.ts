@@ -70,6 +70,27 @@ export type CourierCoverage = {
   is_active: boolean;
 };
 
+export type PickupDesk = {
+  courier: CourierId;
+  id: string;
+  name: string;
+  address: string;
+  communeId: number;
+  communeName: string;
+};
+
+export type CourierDesk = {
+  courier: CourierId;
+  desk_id: string;
+  wilaya_code: number;
+  commune_id: number;
+  commune_name: string;
+  name: string;
+  address: string;
+  is_active: boolean;
+  verified_at: string | null;
+};
+
 export type Category = {
   id: string;
   name: string;
@@ -151,6 +172,7 @@ export type Order = {
   last_call_outcome: CallOutcome | null;
   call_count: number;
   requested_courier: CourierId | null;
+  requested_desk: PickupDesk | null;
   courier: CourierId | null;
   courier_tracking: string | null;
   courier_shipment_id: string | null;
@@ -213,6 +235,7 @@ export type Database = {
       wilayas: Table<WilayaRow, "code" | "name_fr" | "name_ar">;
       shipping_rates: Table<ShippingRate, "wilaya_code">;
       courier_coverage: Table<CourierCoverage, "courier" | "wilaya_code" | "commune_id">;
+      courier_desks: Table<CourierDesk, "courier" | "desk_id" | "wilaya_code" | "commune_id" | "commune_name" | "name" | "address">;
       orders: Table<
         Order,
         | "customer_name"
@@ -252,7 +275,7 @@ export type Database = {
       };
       delivery_offers: {
         Args: { p_wilaya_code: number; p_commune_id: number; p_couriers: CourierId[] };
-        Returns: { courier: CourierId; home_cents: number | null; desk_cents: number | null }[];
+        Returns: { courier: CourierId; home_cents: number | null; desk_cents: number | null; desks: PickupDesk[] }[];
       };
     };
     Enums: {
@@ -277,6 +300,7 @@ export type CheckoutCustomerPayload = {
   commune_name: string;
   delivery_type: DeliveryType;
   requested_courier: CourierId;
+  requested_desk: PickupDesk | null;
   quoted_shipping_cents: number;
   quoted_total_cents: number;
   address_line1: string | null;

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatDateTime } from "@/lib/admin/labels";
-import type { CourierId, OrderStatus } from "@/types/database";
+import type { CourierId, OrderStatus, PickupDesk } from "@/types/database";
 
 type CourierOption = { id: CourierId; label: string; needsDesk: boolean };
 type Shipment = { courier: CourierId; courierLabel: string; tracking: string | null; status: string | null; statusAt: string | null };
@@ -23,6 +23,7 @@ export function CourierCard({
   communeName,
   couriers,
   requestedCourier,
+  requestedDesk,
   shipment,
   error,
 }: {
@@ -33,6 +34,7 @@ export function CourierCard({
   communeName: string;
   couriers: CourierOption[];
   requestedCourier: CourierId | null;
+  requestedDesk: PickupDesk | null;
   shipment: Shipment | null;
   error: string | null;
 }) {
@@ -52,7 +54,7 @@ export function CourierCard({
       </p>
     );
   }
-  return <SendForm orderId={orderId} deliveryType={deliveryType} wilayaCode={wilayaCode} communeName={communeName} couriers={couriers} requestedCourier={requestedCourier} lastError={error} />;
+  return <SendForm orderId={orderId} deliveryType={deliveryType} wilayaCode={wilayaCode} communeName={communeName} couriers={couriers} requestedCourier={requestedCourier} requestedDesk={requestedDesk} lastError={error} />;
 }
 
 function SendForm({
@@ -62,6 +64,7 @@ function SendForm({
   communeName,
   couriers,
   requestedCourier,
+  requestedDesk,
   lastError,
 }: {
   orderId: string;
@@ -70,12 +73,13 @@ function SendForm({
   communeName: string;
   couriers: CourierOption[];
   requestedCourier: CourierId | null;
+  requestedDesk: PickupDesk | null;
   lastError: string | null;
 }) {
   const [courier, setCourier] = useState<CourierId>(couriers.find((option) => option.id === requestedCourier)?.id ?? couriers[0].id);
-  const [commune, setCommune] = useState(communeName);
+  const [commune, setCommune] = useState(requestedDesk?.communeName ?? communeName);
   const [weight, setWeight] = useState("1");
-  const [desks, setDesks] = useState<{ id: string; name: string; address?: string | null }[] | null>(null);
+  const [desks, setDesks] = useState<{ id: string; name: string; address?: string | null; commune?: string | null }[] | null>(null);
   const [deskId, setDeskId] = useState("");
   const [deskError, setDeskError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -89,14 +93,16 @@ function SendForm({
       if (cancelled) return;
       if (r.ok) {
         setDesks(r.data.desks);
-        setDeskId(r.data.desks[0]?.id ?? "");
+        setDeskId(requestedDesk
+          ? r.data.desks.find((desk) => courier === requestedDesk.courier && desk.id === requestedDesk.id)?.id ?? ""
+          : r.data.desks[0]?.id ?? "");
         setDeskError(r.data.desks.length ? null : `${option.label} has no stop-desk in this wilaya.`);
       } else setDeskError(r.error);
     });
     return () => {
       cancelled = true;
     };
-  }, [courier, needsDesk, wilayaCode, option.label]);
+  }, [courier, needsDesk, wilayaCode, option.label, requestedDesk]);
 
   return (
     <form
@@ -149,7 +155,12 @@ function SendForm({
             ) : desks === null ? (
               <p className="text-sm text-muted-foreground">Loading {option.label} desks…</p>
             ) : (
-              <select id="courier-desk" className={selectClass} value={deskId} onChange={(e) => setDeskId(e.target.value)}>
+              <select id="courier-desk" className={selectClass} value={deskId} onChange={(e) => {
+                setDeskId(e.target.value);
+                const desk = desks.find((d) => d.id === e.target.value);
+                if (desk?.commune) setCommune(desk.commune);
+              }}>
+                <option value="">Choose a stop-desk</option>
                 {desks.map((d) => (
                   <option key={d.id} value={d.id}>{d.name}{d.address ? ` · ${d.address}` : ""}</option>
                 ))}

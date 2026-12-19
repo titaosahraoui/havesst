@@ -33,11 +33,15 @@ async function Summary({ searchParams }: Pick<PageProps<"/checkout/success">, "s
   const total = typeof params.total === "string" ? Number(params.total) : NaN;
   const courier = typeof params.courier === "string" && Object.hasOwn(COURIER_LABELS, params.courier)
     ? COURIER_LABELS[params.courier as CourierId] : null;
+  const desk = typeof params.desk === "string" ? params.desk : null;
+  const deskAddress = typeof params.deskAddress === "string" ? params.deskAddress : null;
+  const deskCommune = typeof params.deskCommune === "string" ? params.deskCommune : null;
   return (
     <div className="mt-6 space-y-2 text-muted-foreground">
       {ref ? <p>Your order number is <span className="font-mono font-semibold text-foreground">{ref}</span>.</p> : null}
       <p>We&apos;ll call you shortly to confirm your order before it ships.</p>
       {courier ? <p>Requested courier: <span className="font-semibold text-foreground">{courier}</span></p> : null}
+      {desk && deskAddress && deskCommune ? <div><p>Pickup agency: <span className="font-semibold text-foreground">{desk}</span></p><p>{deskAddress}, {deskCommune}</p></div> : null}
       {Number.isFinite(total) ? <p>Amount to pay on delivery: <span className="font-semibold text-foreground">{formatMoney(total)}</span></p> : null}
     </div>
   );

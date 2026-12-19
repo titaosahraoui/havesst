@@ -39,6 +39,15 @@ export const cartItemSchema = z.object({
   quantity: z.number().int().min(1).max(20),
 });
 
+export const pickupDeskSchema = z.object({
+  courier: z.enum(["yalidine", "zr", "noest", "test"]),
+  id: z.string().trim().min(1).max(100),
+  name: z.string().min(1).max(300),
+  address: z.string().min(1).max(1000),
+  communeId: z.number().int().positive(),
+  communeName: z.string().min(1).max(200),
+});
+
 export const checkoutSchema = z.object({
   customer: checkoutCustomerSchema,
   items: z.array(cartItemSchema).min(1, "Your bag is empty").max(50),
@@ -46,6 +55,7 @@ export const checkoutSchema = z.object({
     courier: z.enum(["yalidine", "zr", "noest", "test"]),
     shippingCents: z.number().int().min(0).max(2147483647),
     totalCents: z.number().int().min(0).max(2147483647),
+    desk: pickupDeskSchema.nullish(),
   }),
 });
 

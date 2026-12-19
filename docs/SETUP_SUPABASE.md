@@ -74,7 +74,9 @@ For each file:
 | 8 | `supabase/migrations/0008_staff_permissions.sql` | Admin vs staff rights |
 | 9 | `supabase/migrations/0009_couriers.sql` | Courier shipments (Yalidine, ZR Express, NOEST) |
 | 10 | `supabase/migrations/0010_product_size_guide.sql` | Optional verified product size guides |
-| 11 | `supabase/seed.sql` | The demo catalogue: 3 categories, 6 products |
+| 11 | `supabase/migrations/0011_courier_delivery_offers.sql` | Courier coverage and checkout quotes |
+| 12 | `supabase/migrations/0012_courier_pickup_desks.sql` | Verified pickup agencies and order snapshots |
+| 13 | `supabase/seed.sql` | The demo catalogue: 3 categories, 6 products |
 
 > **If a file shows an error, stop.** Don't run it again and don't run the next one.
 > Copy the error message and send it to me. Re-running a file that half-worked

@@ -169,6 +169,13 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
             <CardContent className="space-y-1 text-sm">
               <p className="font-semibold">{deliveryLabel[order.delivery_type]}</p>
               {order.requested_courier ? <p>Requested courier: {COURIER_LABELS[order.requested_courier]}</p> : null}
+              {order.requested_desk ? (
+                <div className="my-2 rounded-lg bg-muted p-3">
+                  <p>Pickup agency: <span className="font-semibold">{order.requested_desk.name}</span></p>
+                  <p>{order.requested_desk.address}, {order.requested_desk.communeName}</p>
+                  <p className="text-muted-foreground">Agency ID: {order.requested_desk.id}</p>
+                </div>
+              ) : null}
               <p>{String(order.wilaya_code).padStart(2, "0")} {order.wilaya_name}, {order.commune_name}</p>
               {order.address_line1 ? <p>{order.address_line1}</p> : null}
               {order.address_line2 ? <p className="text-muted-foreground">{order.address_line2}</p> : null}
@@ -187,6 +194,7 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
                 communeName={order.commune_name}
                 couriers={configuredCouriers()}
                 requestedCourier={order.requested_courier}
+                requestedDesk={order.requested_desk}
                 shipment={
                   order.courier
                     ? { courier: order.courier, courierLabel: COURIER_LABELS[order.courier], tracking: order.courier_tracking, status: order.courier_status, statusAt: order.courier_status_at }
