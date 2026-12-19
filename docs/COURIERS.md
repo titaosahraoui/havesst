@@ -25,10 +25,11 @@ shows which are connected (never the keys themselves).
 ## 2. Send an order
 
 1. Call the customer and mark the order **Confirmed**.
-2. In **Courier**, pick the courier, check the weight and the commune spelling.
-   Couriers use their own commune lists: if one refuses the commune, fix the
-   spelling and send again.
-3. For stop-desk orders, pick the courier's desk (loaded from the courier).
+2. In **Courier**, review the requested carrier, compare provider estimates and
+   save another eligible assignment when needed. Home delivery keeps the agreed
+   destination; a different pickup agency requires documented customer agreement.
+3. Check the parcel weight. Orders placed before courier selection was introduced
+   still use the original courier and commune form.
 4. **Send**. The tracking number appears, the customer sees it on **Track my order**.
 
 The courier collects the **order total, delivery included** (what the customer saw
@@ -37,7 +38,8 @@ not add its own fee on top.
 
 After sending: **Refresh status** asks the courier for the latest event,
 **Courier label** opens the courier's printable label, **Cancel shipment** cancels
-it at the courier (only before they pick it up) and frees the order to send again.
+it at the courier (only before they pick it up). The order is freed to send again
+only when cancellation is confirmed.
 
 | | Yalidine | ZR new | ZR older | NOEST |
 |---|---|---|---|---|
@@ -47,6 +49,15 @@ it at the courier (only before they pick it up) and frees the order to send agai
 
 NOEST needs two steps (create, then validate). If validation fails, the order is
 created as a draft and the admin shows a warning: validate it in the NOEST dashboard.
+
+If sending times out or the provider cannot confirm cancellation, the Courier
+card shows **Reconciliation required** and prevents another send. Search the
+provider portal by the order reference (or existing tracking number), contact
+provider support if necessary, and record the verified outcome with its evidence.
+An interrupted request remains locked for ten minutes before staff can record a
+verified outcome. Only provider-confirmed absence or cancellation releases the
+shipment. If a parcel was found, record its tracking number and provider parcel
+ID to link it to the order.
 
 ## 3. Before relying on it
 
@@ -90,6 +101,12 @@ account yet**. Before your first real orders, for each courier you use:
   sample is inactive until verified through the merchant account. The same
   locations are selectable under the Test courier with `COURIER_TEST_MODE=true`
   on the local stack.
+- Migration `0013_courier_assignments.sql` adds optional `home_provider_cost_cents`
+  and `desk_provider_cost_cents` to `courier_coverage`. The owner can enter verified
+  estimated provider tariffs in Supabase in centimes, independently of the customer
+  prices. Unknown provider estimates appear as unavailable. The saved assignment
+  records the selected carrier, agency, estimate and the staff member who made the
+  change, including the customer's agreement to a changed agency.
 - Code: `src/lib/couriers/` (one file per courier, same `Courier` interface),
   actions in `src/actions/admin/courier.ts`, label route `/admin/courier/label/[orderId]`.
 - `COURIER_TEST_MODE=true` enables a fake "Test courier" against a local Supabase

@@ -60,3 +60,6 @@ export class CourierError extends Error {
     this.name = "CourierError";
   }
 }
+
+/** The provider explicitly rejected creation before assigning a parcel. */
+export class ShipmentRejected extends CourierError {}

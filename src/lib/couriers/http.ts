@@ -1,4 +1,4 @@
-import { CourierError } from "./types";
+import { CourierError, ShipmentRejected } from "./types";
 
 const TIMEOUT_MS = 20_000;
 
@@ -47,14 +47,14 @@ export async function rawRequest(name: string, url: string, opts: RequestOptions
     });
   } catch (e) {
     const timedOut = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
-    throw new CourierError(timedOut ? `${name} didn't answer in time. Try again.` : `Couldn't reach ${name}. Check the connection and try again.`);
+    throw new CourierError(timedOut ? `${name} didn't answer in time.` : `Couldn't reach ${name}. Check the connection.`);
   }
 }
 
 export function httpError(name: string, status: number, body: unknown) {
-  if (status === 401 || status === 403) return new CourierError(`${name} refused the API keys. Check them in the environment settings.`);
+  if (status === 401 || status === 403) return new ShipmentRejected(`${name} refused the API keys. Check them in the environment settings.`);
   if (status === 429) return new CourierError(`${name} is rate-limiting requests. Wait a minute and try again.`);
-  return new CourierError(`${name}: ${courierMessage(body, `error ${status}`)}`);
+  return new (status === 400 || status === 422 ? ShipmentRejected : CourierError)(`${name}: ${courierMessage(body, `error ${status}`)}`);
 }
 
 export const env = (name: string) => process.env[name]?.trim() || "";

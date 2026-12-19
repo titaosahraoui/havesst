@@ -1,5 +1,5 @@
 import { clip, courierMessage, env, rawRequest, requestJson } from "./http";
-import { CourierError, type Courier, type Desk } from "./types";
+import { CourierError, ShipmentRejected, type Courier, type Desk } from "./types";
 
 // NOEST Express public API (https://app.noest-dz.com/api/public/...).
 // Credentials go in the body (POST) or query (GET) as api_token + user_guid, plus a Bearer header.
@@ -20,7 +20,7 @@ export const noest: Courier = {
   configured: () => Boolean(env("NOEST_API_TOKEN") && env("NOEST_USER_GUID")),
 
   async createShipment(s) {
-    if (s.deliveryType === "desk" && !s.deskId) throw new CourierError("Choose a NOEST desk first.");
+    if (s.deliveryType === "desk" && !s.deskId) throw new ShipmentRejected("Choose a NOEST desk first.");
     const created = await requestJson<Ok>(NAME, `${BASE}/create/order`, {
       headers: headers(),
       body: {
@@ -41,7 +41,9 @@ export const noest: Courier = {
         ...(s.note ? { remarque: clip(s.note, 250) } : {}),
       },
     });
-    if (!created?.success || !created.tracking) throw new CourierError(`${NAME}: ${courierMessage(created, "the order was refused.")}`);
+    if (created?.success === false && !created.tracking) throw new ShipmentRejected(`${NAME}: ${courierMessage(created, "the order was refused.")}`);
+
+    if (!created?.tracking) throw new CourierError(`${NAME}: create response did not establish a parcel reference.`);
 
     // NOEST ignores an order until it is validated: until then it is an editable draft.
     try {

@@ -63,6 +63,8 @@ export type CourierCoverage = {
   courier: CourierId;
   wilaya_code: number;
   commune_id: number;
+  home_provider_cost_cents: number | null;
+  desk_provider_cost_cents: number | null;
   home_available: boolean;
   desk_available: boolean;
   home_cents: number | null;
@@ -173,6 +175,10 @@ export type Order = {
   call_count: number;
   requested_courier: CourierId | null;
   requested_desk: PickupDesk | null;
+  assigned_courier: CourierId | null;
+  assigned_desk: PickupDesk | null;
+  assigned_provider_cost_cents: number | null;
+  assignment_version: number;
   courier: CourierId | null;
   courier_tracking: string | null;
   courier_shipment_id: string | null;
@@ -181,6 +187,9 @@ export type Order = {
   courier_status_at: string | null;
   courier_error: string | null;
   courier_sent_at: string | null;
+  courier_reconciliation: "creating" | "create_uncertain" | "cancelling" | "cancel_uncertain" | null;
+  courier_operation_at: string | null;
+  courier_reconciliation_note: string | null;
   status: OrderStatus;
   currency: string;
   subtotal_cents: number;
@@ -191,6 +200,19 @@ export type Order = {
   notified_at: string | null;
   created_at: string;
   updated_at: string;
+};
+
+export type CourierAssignmentHistory = {
+  id: string;
+  order_id: string;
+  previous_courier: CourierId | null;
+  previous_desk: PickupDesk | null;
+  assigned_courier: CourierId;
+  assigned_desk: PickupDesk | null;
+  provider_cost_cents: number | null;
+  customer_agreement: string | null;
+  actor_email: string;
+  created_at: string;
 };
 
 export type OrderItem = {
@@ -236,6 +258,7 @@ export type Database = {
       shipping_rates: Table<ShippingRate, "wilaya_code">;
       courier_coverage: Table<CourierCoverage, "courier" | "wilaya_code" | "commune_id">;
       courier_desks: Table<CourierDesk, "courier" | "desk_id" | "wilaya_code" | "commune_id" | "commune_name" | "name" | "address">;
+      courier_assignment_history: Table<CourierAssignmentHistory, "order_id" | "assigned_courier" | "actor_email">;
       orders: Table<
         Order,
         | "customer_name"
@@ -272,6 +295,10 @@ export type Database = {
       place_order: {
         Args: { p_customer: CheckoutCustomerPayload; p_items: CheckoutItemPayload[] };
         Returns: { new_order_id: string; new_reference: string; new_total_cents: number }[];
+      };
+      assign_order_courier: {
+        Args: { p_order_id: string; p_courier: CourierId; p_desk_id: string | null; p_agreement: string; p_actor: string; p_version: number };
+        Returns: undefined;
       };
       delivery_offers: {
         Args: { p_wilaya_code: number; p_commune_id: number; p_couriers: CourierId[] };

@@ -1,5 +1,5 @@
 import { clip, courierMessage, env, requestJson } from "./http";
-import { CourierError, type Courier, type CourierStatus, type Desk, type ShipmentInput, type ShipmentResult } from "./types";
+import { CourierError, ShipmentRejected, type Courier, type CourierStatus, type Desk, type ShipmentInput, type ShipmentResult } from "./types";
 
 // ZR Express runs two platforms:
 //  - new (https://api.zrexpress.app/api/v1): headers X-Api-Key (Secret Key) + X-Tenant (Tenant ID).
@@ -30,7 +30,7 @@ const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCa
 
 async function findCity(wilayaCode: number, wilayaName: string) {
   const city = (await searchTerritories(wilayaName)).find((t) => t.level === "wilaya" && Number(t.code) === wilayaCode);
-  if (!city) throw new CourierError(`${NAME}: wilaya ${wilayaCode} (${wilayaName}) wasn't found in ZR's list.`);
+  if (!city) throw new ShipmentRejected(`${NAME}: wilaya ${wilayaCode} (${wilayaName}) wasn't found in ZR's list.`);
   return city;
 }
 
@@ -38,13 +38,13 @@ async function createNew(s: ShipmentInput): Promise<ShipmentResult> {
   const city = await findCity(s.wilayaCode, s.wilayaName);
   let districtId: string;
   if (s.deliveryType === "desk") {
-    if (!s.deskId) throw new CourierError("Choose a ZR Express pickup point first.");
+    if (!s.deskId) throw new ShipmentRejected("Choose a ZR Express pickup point first.");
     districtId = s.deskId;
   } else {
     const wanted = norm(s.communeName);
     const inCity = (await searchTerritories(s.communeName)).filter((t) => t.parentId === city.id);
     const district = inCity.find((t) => norm(t.name ?? "") === wanted) ?? inCity[0];
-    if (!district) throw new CourierError(`${NAME}: commune "${s.communeName}" wasn't found in ${s.wilayaName}. Check the spelling.`);
+    if (!district) throw new ShipmentRejected(`${NAME}: commune "${s.communeName}" wasn't found in ${s.wilayaName}. Check the spelling.`);
     districtId = district.id;
   }
 
@@ -52,7 +52,7 @@ async function createNew(s: ShipmentInput): Promise<ShipmentResult> {
     headers: newHeaders(),
     body: { name: s.fullName, phone: { number1: s.phone } },
   });
-  if (!customer?.id) throw new CourierError(`${NAME}: ${courierMessage(customer, "couldn't create the customer.")}`);
+  if (!customer?.id) throw new ShipmentRejected(`${NAME}: ${courierMessage(customer, "couldn't create the customer.")}`);
 
   const parcel = await requestJson<{ id?: string }>(NAME, `${NEW_BASE}/parcels`, {
     headers: newHeaders(),
@@ -69,7 +69,7 @@ async function createNew(s: ShipmentInput): Promise<ShipmentResult> {
   });
   if (!parcel?.id) throw new CourierError(`${NAME}: ${courierMessage(parcel, "the parcel was refused.")}`);
 
-  const created = await requestJson<{ trackingNumber?: string }>(NAME, `${NEW_BASE}/parcels/${parcel.id}`, { headers: newHeaders() });
+  const created = await requestJson<{ trackingNumber?: string }>(NAME, `${NEW_BASE}/parcels/${parcel.id}`, { headers: newHeaders() }).catch(() => null);
   if (!created?.trackingNumber) {
     // The parcel exists; keep its id so the team can find it in the ZR dashboard.
     return { tracking: parcel.id, shipmentId: parcel.id, warning: "ZR created the parcel but hasn't given a tracking number yet. Refresh the status later." };

@@ -1,9 +1,10 @@
 import { env } from "./http";
-import { CourierError, type Courier } from "./types";
+import { CourierError, ShipmentRejected, type Courier } from "./types";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 // Fake courier for automated tests and demos. Enabled only with COURIER_TEST_MODE=true.
-// Never calls the network. A commune named "Nowhere" is refused, to test error handling.
+// Never calls the network. These parcels simulate the provider, separately from the order.
+const remoteParcels = new Set<string>();
 export const testCourier: Courier = {
   id: "test",
   label: "Test courier",
@@ -16,9 +17,14 @@ export const testCourier: Courier = {
   },
   needsDesk: () => true,
   async createShipment(s) {
-    if (s.communeName.trim().toLowerCase() === "nowhere") throw new CourierError(`Test courier: commune "${s.communeName}" is not served.`);
-    if (s.deliveryType === "desk" && !s.deskId) throw new CourierError("Choose a desk first.");
-    return { tracking: `TEST-${s.reference}`, labelUrl: null };
+    if (s.communeName.trim().toLowerCase() === "nowhere") throw new ShipmentRejected(`Test courier: commune "${s.communeName}" is not served.`);
+    if (s.deliveryType === "desk" && !s.deskId) throw new ShipmentRejected("Choose a desk first.");
+    if (s.weightKg === 29) throw new ShipmentRejected("Test courier: weight refused.");
+    const tracking = `TEST-${s.reference}${s.weightKg === 28 || s.weightKg === 27 ? "-UNCERTAIN" : ""}`;
+    if (remoteParcels.has(tracking)) throw new CourierError("Test courier: a remote parcel already exists.");
+    remoteParcels.add(tracking);
+    if (s.weightKg === 28) throw new CourierError("Test courier: timed out after creating the parcel.");
+    return { tracking, labelUrl: null };
   },
   async getStatus() {
     return { status: "In transit (test)", at: new Date().toISOString(), location: "Test hub" };
@@ -33,7 +39,9 @@ export const testCourier: Courier = {
   async getLabel() {
     return null;
   },
-  async cancel() {
+  async cancel({ tracking }) {
+    remoteParcels.delete(tracking);
+    if (tracking.endsWith("-UNCERTAIN")) throw new CourierError("Test courier: cancellation timed out.");
     return true;
   },
 };
