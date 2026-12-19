@@ -3,16 +3,16 @@
 import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { ExternalLink, RefreshCw, Truck, X } from "lucide-react";
-import { cancelShipment, listCourierDesks, refreshCourierStatus, sendToCourier } from "@/actions/admin/courier";
+import { cancelShipment, listCourierDesks, reconcileShipment, refreshCourierStatus, sendToCourier } from "@/actions/admin/courier";
 import { CourierAssignmentForm, type AssignmentDetails } from "./courier-assignment-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatDateTime } from "@/lib/admin/labels";
-import type { CourierId, OrderStatus, PickupDesk } from "@/types/database";
+import type { CourierId, Order, OrderStatus, PickupDesk } from "@/types/database";
 
 type CourierOption = { id: CourierId; label: string; needsDesk: boolean };
-type Shipment = { courier: CourierId; courierLabel: string; tracking: string | null; status: string | null; statusAt: string | null };
+type Shipment = { courier: CourierId; courierLabel: string; tracking: string | null; status: string | null; statusAt: string | null; reference: string; shipmentId: string | null; labelUrl: string | null; reconciliation: Order["courier_reconciliation"] };
 
 const selectClass = "h-9 w-full rounded-md border bg-white px-2 text-sm disabled:opacity-60";
 
@@ -28,6 +28,7 @@ export function CourierCard({
   shipment,
   assignment,
   error,
+  reconciliationNote,
 }: {
   orderId: string;
   status: OrderStatus;
@@ -40,12 +41,12 @@ export function CourierCard({
   shipment: Shipment | null;
   assignment?: AssignmentDetails;
   error: string | null;
+  reconciliationNote: string | null;
 }) {
-  if (shipment?.tracking) return <ShipmentView orderId={orderId} shipment={shipment} warning={error} />;
+  if (shipment) return <ShipmentView orderId={orderId} shipment={shipment} warning={error} reconciliationNote={reconciliationNote} />;
 
-  if (shipment) return <p className="text-sm text-muted-foreground">This order is already being sent.</p>;
   if (assignment && (requestedCourier || assignment.assignedCourier) && ["pending", "confirmed", "processing"].includes(status)) {
-    return <CourierAssignmentForm key={assignment.version} orderId={orderId} status={status} deliveryType={deliveryType} communeName={communeName} requestedCourier={requestedCourier} requestedDesk={requestedDesk} assignment={assignment} lastError={error} />;
+    return <><CourierAssignmentForm key={assignment.version} orderId={orderId} status={status} deliveryType={deliveryType} communeName={communeName} requestedCourier={requestedCourier} requestedDesk={requestedDesk} assignment={assignment} lastError={error} />{reconciliationNote && <p className="mt-3 text-xs text-muted-foreground">Last reconciliation: {reconciliationNote}</p>}</>;
   }
 
   if (!couriers.length) {
@@ -62,7 +63,7 @@ export function CourierCard({
       </p>
     );
   }
-  return <SendForm orderId={orderId} deliveryType={deliveryType} wilayaCode={wilayaCode} communeName={communeName} couriers={couriers} requestedCourier={requestedCourier} requestedDesk={requestedDesk} lastError={error} />;
+  return <><SendForm orderId={orderId} deliveryType={deliveryType} wilayaCode={wilayaCode} communeName={communeName} couriers={couriers} requestedCourier={requestedCourier} requestedDesk={requestedDesk} lastError={error} />{reconciliationNote && <p className="mt-3 text-xs text-muted-foreground">Last reconciliation: {reconciliationNote}</p>}</>;
 }
 
 function SendForm({
@@ -185,7 +186,7 @@ function SendForm({
   );
 }
 
-function ShipmentView({ orderId, shipment, warning }: { orderId: string; shipment: Shipment; warning: string | null }) {
+function ShipmentView({ orderId, shipment, warning, reconciliationNote }: { orderId: string; shipment: Shipment; warning: string | null; reconciliationNote: string | null }) {
   const [pending, start] = useTransition();
   return (
     <div className="space-y-3 text-sm">
@@ -196,9 +197,13 @@ function ShipmentView({ orderId, shipment, warning }: { orderId: string; shipmen
         </p>
         {shipment.statusAt ? <p className="text-xs text-muted-foreground">{formatDateTime(shipment.statusAt)}</p> : null}
       </div>
+      <p>Provider order reference: {shipment.reference}</p>
+      {shipment.shipmentId && <p>Provider parcel ID: {shipment.shipmentId}</p>}
+      <p>Label: {shipment.labelUrl ? "Available" : shipment.tracking ? "Check courier label or provider portal" : "Pending reconciliation"}</p>
+      {reconciliationNote && <p className="text-xs text-muted-foreground">Last reconciliation: {reconciliationNote}</p>}
       {shipment.status ? <p className="rounded-lg bg-muted px-3 py-2">{shipment.status}</p> : null}
       {warning ? <p className="rounded-lg bg-amber-50 p-3 text-amber-950">{warning}</p> : null}
-      <div className="flex flex-wrap gap-2">
+      {shipment.reconciliation ? <ReconciliationView orderId={orderId} shipment={shipment} /> : shipment.tracking && <div className="flex flex-wrap gap-2">
         <Button
           size="sm"
           variant="outline"
@@ -235,7 +240,42 @@ function ShipmentView({ orderId, shipment, warning }: { orderId: string; shipmen
         >
           <X className="size-3.5" /> Cancel shipment
         </Button>
-      </div>
+      </div>}
     </div>
+  );
+}
+
+function ReconciliationView({ orderId, shipment }: { orderId: string; shipment: Shipment }) {
+  const creating = shipment.reconciliation?.startsWith("creat");
+  const [outcome, setOutcome] = useState<"found" | "absent" | "cancelled" | "active">(creating ? "found" : "cancelled");
+  const [tracking, setTracking] = useState("");
+  const [shipmentId, setShipmentId] = useState("");
+  const [evidence, setEvidence] = useState("");
+  const [pending, start] = useTransition();
+  return (
+    <form className="space-y-3 rounded-lg border p-3" onSubmit={(event) => {
+      event.preventDefault();
+      start(async () => {
+        const r = await reconcileShipment(orderId, { outcome, tracking, shipmentId, evidence });
+        if (r.ok) toast.success("Shipment reconciled");
+        else toast.error(r.error);
+      });
+    }}>
+      <p role="alert" className="font-semibold">Reconciliation required</p>
+      <p>Verify order {shipment.reference} in the {shipment.courierLabel} portal before recording its outcome. If the request is still running, wait for it to finish.</p>
+      <Label htmlFor="reconcile-outcome">Verified provider outcome</Label>
+      <select id="reconcile-outcome" className={selectClass} value={outcome} onChange={(e) => setOutcome(e.target.value as typeof outcome)}>
+        {creating ? <><option value="found">Parcel found</option><option value="absent">Provider confirmed no parcel exists</option></> : <><option value="cancelled">Provider confirmed cancellation</option><option value="active">Provider confirmed parcel still active</option></>}
+      </select>
+      {outcome === "found" && <>
+        <Label htmlFor="reconcile-tracking">Verified tracking number</Label>
+        <Input id="reconcile-tracking" required maxLength={80} value={tracking} onChange={(e) => setTracking(e.target.value)} />
+        <Label htmlFor="reconcile-id">Provider parcel ID (if different)</Label>
+        <Input id="reconcile-id" maxLength={80} value={shipmentId} onChange={(e) => setShipmentId(e.target.value)} />
+      </>}
+      <Label htmlFor="reconcile-evidence">Provider verification details</Label>
+      <Input id="reconcile-evidence" required minLength={10} maxLength={350} value={evidence} onChange={(e) => setEvidence(e.target.value)} placeholder="Portal result or provider support reference" />
+      <Button type="submit" disabled={pending}>Record verified outcome</Button>
+    </form>
   );
 }

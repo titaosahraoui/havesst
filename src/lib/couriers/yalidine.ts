@@ -1,5 +1,5 @@
 import { clip, courierMessage, env, requestJson } from "./http";
-import { CourierError, type Courier, type Desk } from "./types";
+import { CourierError, ShipmentRejected, type Courier, type Desk } from "./types";
 
 // Yalidine API v1 (https://api.yalidine.app/v1). Headers X-API-ID / X-API-TOKEN.
 // Env: YALIDINE_API_ID, YALIDINE_API_TOKEN, YALIDINE_FROM_WILAYA (your shop's wilaya name, e.g. "Alger").
@@ -42,11 +42,12 @@ export const yalidine: Courier = {
       ...(s.deliveryType === "desk" ? { stopdesk_id: Number(s.deskId) } : {}),
       has_exchange: false,
     };
-    if (s.deliveryType === "desk" && !Number.isFinite(parcel.stopdesk_id)) throw new CourierError("Choose a Yalidine stop-desk first.");
+    if (s.deliveryType === "desk" && !Number.isFinite(parcel.stopdesk_id)) throw new ShipmentRejected("Choose a Yalidine stop-desk first.");
 
     const body = await requestJson<Record<string, CreateRow>>(NAME, `${BASE}/parcels/`, { headers: headers(), body: [parcel] });
     const row = body?.[s.reference] ?? Object.values(body ?? {})[0];
-    if (!row?.success || !row.tracking) throw new CourierError(`${NAME}: ${courierMessage(row, "the parcel was refused.")}`);
+    if (row?.success === false && !row.tracking) throw new ShipmentRejected(`${NAME}: ${courierMessage(row, "the parcel was refused.")}`);
+    if (!row?.tracking) throw new CourierError(`${NAME}: create response did not establish a parcel reference.`);
     return { tracking: row.tracking, labelUrl: row.label ?? null };
   },
 

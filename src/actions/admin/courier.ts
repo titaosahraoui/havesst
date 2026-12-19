@@ -5,7 +5,7 @@ import { z } from "zod";
 import { dbError, type ActionResult } from "@/lib/admin/action-result";
 import { assignmentOptions } from "@/lib/admin/courier-assignment";
 import { requireAdmin } from "@/lib/auth";
-import { CourierError, getCourier, type Desk, type ShipmentInput } from "@/lib/couriers";
+import { CourierError, ShipmentRejected, getCourier, type Desk, type ShipmentInput } from "@/lib/couriers";
 
 const uuid = z.uuid();
 const courierId = z.enum(["yalidine", "zr", "noest", "test"]);
@@ -13,7 +13,7 @@ const courierId = z.enum(["yalidine", "zr", "noest", "test"]);
 // Orders the team has confirmed by phone and not closed.
 const SENDABLE = ["confirmed", "processing"] as const;
 
-const errorText = (e: unknown) => (e instanceof CourierError ? e.message : "The courier request failed. Try again in a minute.");
+const errorText = (e: unknown) => (e instanceof CourierError ? e.message : "The courier request failed.");
 
 function courierOrError(id: string) {
   const parsed = courierId.safeParse(id);
@@ -78,10 +78,11 @@ export async function sendToCourier(orderId: string, values: SendToCourierValues
     }
   }
 
-  // Claim the order first, so a double click can't create two parcels.
+  const operationAt = new Date().toISOString();
+  // Claim the order first, including eligibility, so a double click cannot create two parcels.
   const { data: claimed, error: claimError } = await supabase
     .from("orders")
-    .update({ courier: courier.id, courier_sent_at: new Date().toISOString(), courier_error: null })
+    .update({ courier: courier.id, courier_sent_at: operationAt, courier_operation_at: operationAt, courier_reconciliation: "creating", courier_error: null })
     .eq("id", orderId)
     .is("courier", null)
     .eq("assignment_version", order.assignment_version)
@@ -113,7 +114,7 @@ export async function sendToCourier(orderId: string, values: SendToCourierValues
 
   try {
     const result = await courier.createShipment(input);
-    const { error } = await supabase
+    const { data: saved, error } = await supabase
       .from("orders")
       .update({
         courier_tracking: result.tracking,
@@ -122,19 +123,27 @@ export async function sendToCourier(orderId: string, values: SendToCourierValues
         courier_status: "Sent to courier",
         courier_status_at: new Date().toISOString(),
         courier_error: result.warning ?? null,
+        courier_reconciliation: null,
+        courier_operation_at: null,
       })
-      .eq("id", orderId);
-    if (error) {
+      .eq("id", orderId)
+      .eq("courier_operation_at", operationAt).select("id");
+    if (error || !saved?.length) {
       // The parcel exists at the courier: say so loudly rather than losing the number.
-      return { ok: false, error: `Sent (tracking ${result.tracking}) but saving it failed: ${dbError(error)}. Note the number.` };
+      refresh();
+      return { ok: false, error: `Sent (tracking ${result.tracking}) but saving it failed: ${dbError(error)}. Reconcile the parcel in the courier portal.` };
     }
     // The courier has the parcel details: a confirmed order is now being prepared.
     if (order.status === "confirmed") await supabase.rpc("set_order_status", { p_order_id: orderId, p_status: "processing" });
     refresh();
     return { ok: true, data: { tracking: result.tracking, warning: result.warning ?? null } };
   } catch (e) {
-    const message = errorText(e);
-    await supabase.from("orders").update({ courier: null, courier_sent_at: null, courier_error: message.slice(0, 500) }).eq("id", orderId);
+    const rejected = e instanceof ShipmentRejected;
+    const message = rejected ? errorText(e) : `${errorText(e)} Shipment outcome is uncertain. Reconcile before resending.`;
+    await supabase.from("orders").update(rejected
+      ? { courier: null, courier_sent_at: null, courier_error: message.slice(0, 500), courier_reconciliation: null, courier_operation_at: null }
+      : { courier_reconciliation: "create_uncertain", courier_error: message.slice(0, 500) })
+      .eq("id", orderId).eq("courier_operation_at", operationAt);
     refresh();
     return { ok: false, error: message };
   }
@@ -143,10 +152,11 @@ export async function sendToCourier(orderId: string, values: SendToCourierValues
 export async function refreshCourierStatus(orderId: string): Promise<ActionResult<{ status: string | null }>> {
   const { supabase } = await requireAdmin();
   if (!uuid.safeParse(orderId).success) return { ok: false, error: "Invalid order." };
-  const { data: order } = await supabase.from("orders").select("courier, courier_tracking, courier_shipment_id, courier_label_url").eq("id", orderId).maybeSingle();
+  const { data: order } = await supabase.from("orders").select("courier, courier_tracking, courier_shipment_id, courier_label_url, courier_reconciliation, courier_operation_at, courier_sent_at").eq("id", orderId).maybeSingle();
   const courier = order?.courier ? getCourier(order.courier) : null;
   if (!order?.courier_tracking || !courier) return { ok: false, error: "This order hasn't been sent to a courier." };
   if (!courier.configured()) return { ok: false, error: `${courier.label} isn't connected any more.` };
+  if (order.courier_reconciliation) return { ok: false, error: "Reconcile the shipment before refreshing its status." };
   try {
     const status = await courier.getStatus({ tracking: order.courier_tracking, shipmentId: order.courier_shipment_id, labelUrl: order.courier_label_url });
     if (status) {
@@ -154,7 +164,7 @@ export async function refreshCourierStatus(orderId: string): Promise<ActionResul
       await supabase
         .from("orders")
         .update({ courier_status: text.slice(0, 200), courier_status_at: status.at ?? new Date().toISOString(), courier_error: null })
-        .eq("id", orderId);
+        .eq("id", orderId).eq("courier_tracking", order.courier_tracking).eq("courier", courier.id).is("courier_reconciliation", null);
     }
     refresh();
     return { ok: true, data: { status: status?.status ?? null } };
@@ -163,29 +173,88 @@ export async function refreshCourierStatus(orderId: string): Promise<ActionResul
   }
 }
 
-// Cancels the parcel at the courier (when its API allows it) and unlinks it from the order.
+// Cancels the parcel only after the provider confirms cancellation.
 export async function cancelShipment(orderId: string): Promise<ActionResult<{ warning: string | null }>> {
   const { supabase } = await requireAdmin();
   if (!uuid.safeParse(orderId).success) return { ok: false, error: "Invalid order." };
-  const { data: order } = await supabase.from("orders").select("courier, courier_tracking, courier_shipment_id, courier_label_url").eq("id", orderId).maybeSingle();
+  const { data: order } = await supabase.from("orders").select("courier, courier_tracking, courier_shipment_id, courier_label_url, courier_reconciliation").eq("id", orderId).maybeSingle();
   const courier = order?.courier ? getCourier(order.courier) : null;
-  if (!order?.courier || !courier) return { ok: false, error: "This order hasn't been sent to a courier." };
+  if (!order?.courier_tracking || !courier || order.courier_reconciliation) return { ok: false, error: "There is no shipment eligible for cancellation. Reconcile any uncertain outcome first." };
+  const operationAt = new Date().toISOString();
+  const { data: claimed, error: claimError } = await supabase.from("orders")
+    .update({ courier_reconciliation: "cancelling", courier_operation_at: operationAt })
+    .eq("id", orderId).eq("courier", courier.id).eq("courier_tracking", order.courier_tracking)
+    .is("courier_reconciliation", null).select("id");
+  if (claimError) return { ok: false, error: dbError(claimError) };
+  if (!claimed?.length) return { ok: false, error: "This shipment is already being updated." };
 
-  let warning: string | null = null;
-  if (order.courier_tracking && courier.configured()) {
-    try {
-      const done = await courier.cancel({ tracking: order.courier_tracking, shipmentId: order.courier_shipment_id, labelUrl: order.courier_label_url });
-      if (done === false) return { ok: false, error: `${courier.label} refused to cancel it (it may already be on its way). Contact them.` };
-      if (done === null) warning = `${courier.label} can't cancel through its API: also cancel ${order.courier_tracking} in their dashboard.`;
-    } catch (e) {
-      return { ok: false, error: errorText(e) };
+  let warning: string;
+  try {
+    const done = courier.configured() ? await courier.cancel({ tracking: order.courier_tracking, shipmentId: order.courier_shipment_id, labelUrl: order.courier_label_url }) : null;
+    if (done === true) {
+      const { data: saved, error } = await supabase.from("orders").update(clearedShipment)
+        .eq("id", orderId).eq("courier_operation_at", operationAt).select("id");
+      if (!error && saved?.length) {
+        refresh();
+        return { ok: true, data: { warning: null } };
+      }
+      warning = `Provider confirmed cancellation, but saving failed: ${dbError(error)}. Verify in the portal.`;
+    } else {
+      warning = done === false ? `${courier.label} refused cancellation. Verify the parcel in the provider portal.` : `Cancel ${order.courier_tracking} in the ${courier.label} portal, then verify the cancellation.`;
     }
+  } catch (e) {
+    warning = `${errorText(e)} Verify cancellation in the provider portal.`;
   }
-  const { error } = await supabase
-    .from("orders")
-    .update({ courier: null, courier_tracking: null, courier_shipment_id: null, courier_label_url: null, courier_status: null, courier_status_at: null, courier_error: warning, courier_sent_at: null })
-    .eq("id", orderId);
-  if (error) return { ok: false, error: dbError(error) };
+  await supabase.from("orders").update({ courier_reconciliation: "cancel_uncertain", courier_error: warning.slice(0, 500) })
+    .eq("id", orderId).eq("courier_operation_at", operationAt);
   refresh();
-  return { ok: true, data: { warning } };
+  return { ok: false, error: warning };
+}
+
+const clearedShipment = {
+  courier: null, courier_tracking: null, courier_shipment_id: null, courier_label_url: null,
+  courier_status: null, courier_status_at: null, courier_error: null, courier_sent_at: null,
+  courier_reconciliation: null, courier_operation_at: null,
+};
+
+const reconcileSchema = z.object({
+  outcome: z.enum(["found", "absent", "cancelled", "active"]),
+  tracking: z.string().trim().max(80),
+  shipmentId: z.string().trim().max(80),
+  evidence: z.string().trim().min(10, "Record the provider verification details.").max(350),
+});
+export type ReconcileValues = z.input<typeof reconcileSchema>;
+
+// Staff verify the exact parcel in the provider portal, recording the evidence.
+export async function reconcileShipment(orderId: string, values: ReconcileValues): Promise<ActionResult> {
+  const { supabase, profile } = await requireAdmin();
+  const parsed = reconcileSchema.safeParse(values);
+  if (!uuid.safeParse(orderId).success || !parsed.success) return { ok: false, error: "Enter valid provider verification details." };
+  const { data: order } = await supabase.from("orders")
+    .select("courier, courier_reconciliation, courier_operation_at, courier_tracking, status")
+    .eq("id", orderId).maybeSingle();
+  if (!order?.courier || !order.courier_reconciliation) return { ok: false, error: "No shipment requires reconciliation." };
+  // An interrupted request may have been terminated. Never let a human release a live claim.
+  if ((order.courier_reconciliation === "creating" || order.courier_reconciliation === "cancelling") &&
+      (!order.courier_operation_at || Date.now() - Date.parse(order.courier_operation_at) < 10 * 60_000)) {
+    return { ok: false, error: "A provider request may still be running. Wait ten minutes before reconciling." };
+  }
+  const { outcome, tracking, shipmentId, evidence } = parsed.data;
+  const creating = order.courier_reconciliation.startsWith("creat");
+  if (creating ? !["found", "absent"].includes(outcome) : !["cancelled", "active"].includes(outcome)) {
+    return { ok: false, error: "Choose a verification outcome matching the current shipment state." };
+  }
+  if (outcome === "found" && !tracking) return { ok: false, error: "Enter the tracking number of the verified parcel." };
+  const updates = outcome === "absent" || outcome === "cancelled" ? clearedShipment
+    : outcome === "found" ? { courier_tracking: tracking, courier_shipment_id: shipmentId || null, courier_status: "Sent to courier", courier_status_at: new Date().toISOString(), courier_error: null, courier_reconciliation: null, courier_operation_at: null }
+    : { courier_error: null, courier_reconciliation: null, courier_operation_at: null };
+  let query = supabase.from("orders").update({ ...updates, courier_reconciliation_note: `${outcome}: ${evidence} (${profile.email}, ${new Date().toISOString()})`.slice(0, 500) })
+    .eq("id", orderId).eq("courier", order.courier).eq("courier_reconciliation", order.courier_reconciliation);
+  query = order.courier_operation_at ? query.eq("courier_operation_at", order.courier_operation_at) : query.is("courier_operation_at", null);
+  const { data, error } = await query.select("id");
+  if (error) return { ok: false, error: dbError(error) };
+  if (!data?.length) return { ok: false, error: "Shipment changed. Reload before reconciling." };
+  if (outcome === "found" && order.status === "confirmed") await supabase.rpc("set_order_status", { p_order_id: orderId, p_status: "processing" });
+  refresh();
+  return { ok: true };
 }

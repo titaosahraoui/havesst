@@ -204,10 +204,11 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
                 assignment={{ options, assignedCourier: order.assigned_courier, assignedDesk: order.assigned_desk, version: order.assignment_version, currency: order.currency }}
                 shipment={
                   order.courier
-                    ? { courier: order.courier, courierLabel: COURIER_LABELS[order.courier], tracking: order.courier_tracking, status: order.courier_status, statusAt: order.courier_status_at }
+                    ? { courier: order.courier, courierLabel: COURIER_LABELS[order.courier], tracking: order.courier_tracking, status: order.courier_status, statusAt: order.courier_status_at, reference: order.reference, shipmentId: order.courier_shipment_id, labelUrl: order.courier_label_url, reconciliation: order.courier_reconciliation }
                     : null
                 }
                 error={order.courier_error}
+                reconciliationNote={order.courier_reconciliation_note}
               />
             </CardContent>
           </Card>

@@ -187,6 +187,9 @@ export type Order = {
   courier_status_at: string | null;
   courier_error: string | null;
   courier_sent_at: string | null;
+  courier_reconciliation: "creating" | "create_uncertain" | "cancelling" | "cancel_uncertain" | null;
+  courier_operation_at: string | null;
+  courier_reconciliation_note: string | null;
   status: OrderStatus;
   currency: string;
   subtotal_cents: number;

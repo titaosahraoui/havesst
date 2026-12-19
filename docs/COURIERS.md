@@ -38,7 +38,8 @@ not add its own fee on top.
 
 After sending: **Refresh status** asks the courier for the latest event,
 **Courier label** opens the courier's printable label, **Cancel shipment** cancels
-it at the courier (only before they pick it up) and frees the order to send again.
+it at the courier (only before they pick it up). The order is freed to send again
+only when cancellation is confirmed.
 
 | | Yalidine | ZR new | ZR older | NOEST |
 |---|---|---|---|---|
@@ -48,6 +49,15 @@ it at the courier (only before they pick it up) and frees the order to send agai
 
 NOEST needs two steps (create, then validate). If validation fails, the order is
 created as a draft and the admin shows a warning: validate it in the NOEST dashboard.
+
+If sending times out or the provider cannot confirm cancellation, the Courier
+card shows **Reconciliation required** and prevents another send. Search the
+provider portal by the order reference (or existing tracking number), contact
+provider support if necessary, and record the verified outcome with its evidence.
+An interrupted request remains locked for ten minutes before staff can record a
+verified outcome. Only provider-confirmed absence or cancellation releases the
+shipment. If a parcel was found, record its tracking number and provider parcel
+ID to link it to the order.
 
 ## 3. Before relying on it
 
