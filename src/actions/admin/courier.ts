@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { dbError, type ActionResult } from "@/lib/admin/action-result";
+import { assignmentOptions } from "@/lib/admin/courier-assignment";
 import { requireAdmin } from "@/lib/auth";
 import { CourierError, getCourier, type Desk, type ShipmentInput } from "@/lib/couriers";
 
@@ -52,7 +53,7 @@ export async function sendToCourier(orderId: string, values: SendToCourierValues
 
   const { data: order } = await supabase
     .from("orders")
-    .select("id, reference, status, customer_name, customer_phone, wilaya_code, wilaya_name, delivery_type, address_line1, address_line2, notes, total_cents, courier, order_items(product_name, variant_label, unit_price_cents, quantity)")
+    .select("id, reference, status, customer_name, customer_phone, wilaya_code, wilaya_name, commune_id, commune_name, requested_courier, requested_desk, assigned_courier, assigned_desk, assignment_version, delivery_type, address_line1, address_line2, notes, total_cents, courier, order_items(product_name, variant_label, unit_price_cents, quantity)")
     .eq("id", orderId)
     .maybeSingle();
   if (!order) return { ok: false, error: "This order no longer exists." };
@@ -60,12 +61,31 @@ export async function sendToCourier(orderId: string, values: SendToCourierValues
   if (!SENDABLE.includes(order.status as (typeof SENDABLE)[number])) return { ok: false, error: "Confirm the order by phone before sending it to a courier." };
   if (order.delivery_type === "desk" && courier.needsDesk() && !v.deskId) return { ok: false, error: "Choose the courier's stop-desk for this order." };
 
+  const selectedCourier = order.assigned_courier ?? order.requested_courier;
+  const selectedDesk = order.assigned_desk ?? order.requested_desk;
+  if (selectedCourier) {
+    if (v.courier !== selectedCourier || v.communeName !== (selectedDesk?.communeName ?? order.commune_name) || v.deskId !== (selectedDesk?.id ?? null)) {
+      return { ok: false, error: "Save the carrier assignment before sending this order." };
+    }
+    try {
+      const options = await assignmentOptions(order);
+      const option = options.find((candidate) => candidate.courier === selectedCourier);
+      if (!option || (order.delivery_type === "desk" && (!selectedDesk || !option.desks.some((desk) => desk.id === selectedDesk.id && desk.name === selectedDesk.name && desk.address === selectedDesk.address && desk.communeId === selectedDesk.communeId)))) {
+        return { ok: false, error: "The saved delivery assignment is no longer eligible. Review it before sending." };
+      }
+    } catch {
+      return { ok: false, error: "Couldn't verify delivery eligibility. Try again." };
+    }
+  }
+
   // Claim the order first, so a double click can't create two parcels.
   const { data: claimed, error: claimError } = await supabase
     .from("orders")
     .update({ courier: courier.id, courier_sent_at: new Date().toISOString(), courier_error: null })
     .eq("id", orderId)
     .is("courier", null)
+    .eq("assignment_version", order.assignment_version)
+    .in("status", [...SENDABLE])
     .select("id");
   if (claimError) return { ok: false, error: dbError(claimError) };
   if (!claimed?.length) return { ok: false, error: "This order is already being sent." };

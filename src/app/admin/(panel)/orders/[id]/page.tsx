@@ -21,6 +21,7 @@ import {
   riskFlagMeta,
 } from "@/lib/admin/labels";
 import { formatMoney } from "@/lib/money";
+import { assignmentOptions } from "@/lib/admin/courier-assignment";
 import { CourierCard } from "@/components/admin/orders/courier-card";
 import { isOwner, requireAdmin } from "@/lib/auth";
 import { COURIER_LABELS, configuredCouriers } from "@/lib/couriers";
@@ -36,10 +37,12 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
   const { data: order } = await supabase.from("orders").select("*, order_items(*)").eq("id", id).maybeSingle();
   if (!order) notFound();
 
-  const [{ data: calls }, { data: blocked }, { count: otherOrders }] = await Promise.all([
+  const [{ data: calls }, { data: blocked }, { count: otherOrders }, { data: assignmentHistory }, options] = await Promise.all([
     supabase.from("order_calls").select("*").eq("order_id", id).order("created_at", { ascending: false }),
     supabase.from("blocked_phones").select("phone, reason").eq("phone", order.customer_phone).maybeSingle(),
     supabase.from("orders").select("id", { count: "exact", head: true }).eq("customer_phone", order.customer_phone).neq("id", id),
+    supabase.from("courier_assignment_history").select("*").eq("order_id", id).order("created_at", { ascending: false }),
+    assignmentOptions(order).catch(() => []),
   ]);
 
   const items = (order as typeof order & { order_items: OrderItem[] }).order_items;
@@ -169,6 +172,9 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
             <CardContent className="space-y-1 text-sm">
               <p className="font-semibold">{deliveryLabel[order.delivery_type]}</p>
               {order.requested_courier ? <p>Requested courier: {COURIER_LABELS[order.requested_courier]}</p> : null}
+              {order.assigned_courier ? <p>Assigned courier: {COURIER_LABELS[order.assigned_courier]}</p> : null}
+              {order.assigned_courier ? <p>Saved provider estimate: {order.assigned_provider_cost_cents === null ? "Unavailable" : money(order.assigned_provider_cost_cents)}</p> : null}
+              {order.assigned_desk ? <p>Assigned pickup agency: {order.assigned_desk.name}, {order.assigned_desk.address}</p> : null}
               {order.requested_desk ? (
                 <div className="my-2 rounded-lg bg-muted p-3">
                   <p>Pickup agency: <span className="font-semibold">{order.requested_desk.name}</span></p>
@@ -195,6 +201,7 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
                 couriers={configuredCouriers()}
                 requestedCourier={order.requested_courier}
                 requestedDesk={order.requested_desk}
+                assignment={{ options, assignedCourier: order.assigned_courier, assignedDesk: order.assigned_desk, version: order.assignment_version, currency: order.currency }}
                 shipment={
                   order.courier
                     ? { courier: order.courier, courierLabel: COURIER_LABELS[order.courier], tracking: order.courier_tracking, status: order.courier_status, statusAt: order.courier_status_at }
@@ -205,6 +212,18 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
             </CardContent>
           </Card>
 
+          {assignmentHistory?.length ? <Card className="rounded-2xl">
+            <CardHeader><CardTitle>Courier assignment history</CardTitle></CardHeader>
+            <CardContent className="space-y-3 text-sm">
+              {assignmentHistory.map((entry) => <div key={entry.id}>
+                <p className="font-medium">{entry.previous_courier ? COURIER_LABELS[entry.previous_courier] : "Unassigned"} → {COURIER_LABELS[entry.assigned_courier]}</p>
+                <p>Provider estimate: {entry.provider_cost_cents === null ? "Unavailable" : money(entry.provider_cost_cents)}</p>
+                <p>{entry.actor_email}</p><p className="text-muted-foreground">{formatDateTime(entry.created_at)}</p>
+                {entry.assigned_desk ? <p>{entry.assigned_desk.name}, {entry.assigned_desk.address}</p> : null}
+                {entry.customer_agreement ? <p>Customer agreement: {entry.customer_agreement}</p> : null}
+              </div>)}
+            </CardContent>
+          </Card> : null}
           <Card className="rounded-2xl">
             <CardHeader><CardTitle>Notification email</CardTitle></CardHeader>
             <CardContent className="space-y-3 text-sm">

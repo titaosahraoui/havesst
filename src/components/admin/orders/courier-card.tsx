@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { ExternalLink, RefreshCw, Truck, X } from "lucide-react";
 import { cancelShipment, listCourierDesks, refreshCourierStatus, sendToCourier } from "@/actions/admin/courier";
+import { CourierAssignmentForm, type AssignmentDetails } from "./courier-assignment-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,6 +26,7 @@ export function CourierCard({
   requestedCourier,
   requestedDesk,
   shipment,
+  assignment,
   error,
 }: {
   orderId: string;
@@ -36,9 +38,15 @@ export function CourierCard({
   requestedCourier: CourierId | null;
   requestedDesk: PickupDesk | null;
   shipment: Shipment | null;
+  assignment?: AssignmentDetails;
   error: string | null;
 }) {
   if (shipment?.tracking) return <ShipmentView orderId={orderId} shipment={shipment} warning={error} />;
+
+  if (shipment) return <p className="text-sm text-muted-foreground">This order is already being sent.</p>;
+  if (assignment && (requestedCourier || assignment.assignedCourier) && ["pending", "confirmed", "processing"].includes(status)) {
+    return <CourierAssignmentForm key={assignment.version} orderId={orderId} status={status} deliveryType={deliveryType} communeName={communeName} requestedCourier={requestedCourier} requestedDesk={requestedDesk} assignment={assignment} lastError={error} />;
+  }
 
   if (!couriers.length) {
     return (
