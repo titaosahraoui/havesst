@@ -1,6 +1,6 @@
-﻿# Yalidine merchant onboarding and test access
+# Yalidine merchant onboarding and test access
 
-Research for [issue #14](https://github.com/titaosahraoui/havesst/issues/14), checked on 2026-12-19. The owner has reported having no Yalidine account yet. Dispatch origin, account capabilities, pricing and the test arrangement remain pending owner/provider confirmation.
+Research for [issue #14](https://github.com/titaosahraoui/havesst/issues/14), checked on 2026-12-19. The owner confirms that HOVEST dispatches from Oran wilaya and has no Yalidine merchant account yet. The dispatch commune, account capabilities, pricing and test arrangement remain pending owner/provider confirmation. This preparation records the steps for the owner to follow when ready.
 
 ## Verified public information
 
@@ -12,7 +12,7 @@ Research for [issue #14](https://github.com/titaosahraoui/havesst/issues/14), ch
 
 ## Owner actions
 
-1. Confirm the actual origin wilaya and commune used to hand over HOVEST orders. Include the pickup or drop-off agency if required by Yalidine. Confirm the spelling and identifiers with Yalidine.
+1. Confirm the actual dispatch commune in Oran wilaya used to hand over HOVEST orders. Include the pickup or drop-off agency if required by Yalidine. Confirm the spelling and identifiers with Yalidine.
 2. Contact Yalidine through its official website, call center or nearest agency. Ask which merchant account is appropriate for HOVEST, required registration and verification documents, eligibility, API access activation, and whether access is included in the account or separately charged.
 3. Ask for the merchant tariff schedule, including home and stop-desk coverage for the origin, COD settlement, collection, return, cancellation and additional fees. Request official API documentation covering credential scope, coverage, tarifs, agencies, create, lookup by merchant reference, label, status, cancellation and rate limits.
 4. Ask whether Yalidine offers a sandbox, separate test credentials, a test merchant account, free read-only API validation, or an approved procedure to create and cancel a test parcel. Obtain the exact costs and side effects (including whether creation, cancellation or collection triggers fees). Confirm whether test data and shipments are isolated from normal operations.
@@ -34,7 +34,8 @@ After owner access is available, issue #15 can first validate read-only endpoint
 
 | Item | Status |
 | --- | --- |
-| Origin wilaya and commune | Pending owner |
+| Origin wilaya | Oran (confirmed by owner) |
+| Origin commune | Pending owner |
 | Merchant access eligibility and documents | Pending Yalidine and owner |
 | Registration and dashboard access | Pending owner |
 | API activation and capabilities | Pending authenticated confirmation |
