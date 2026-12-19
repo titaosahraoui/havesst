@@ -1,5 +1,6 @@
 import { env } from "./http";
 import { CourierError, type Courier } from "./types";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 // Fake courier for automated tests and demos. Enabled only with COURIER_TEST_MODE=true.
 // Never calls the network. A commune named "Nowhere" is refused, to test error handling.
@@ -23,7 +24,11 @@ export const testCourier: Courier = {
     return { status: "In transit (test)", at: new Date().toISOString(), location: "Test hub" };
   },
   async listDesks(wilayaCode) {
-    return [{ id: `${wilayaCode}A`, name: `Test desk ${wilayaCode}A`, address: "Test street" }];
+    const { data, error } = await createAdminClient().from("courier_desks")
+      .select("desk_id, name, address, commune_name")
+      .eq("courier", "test").eq("wilaya_code", wilayaCode).eq("is_active", true).order("desk_id");
+    if (error) throw new CourierError("Couldn't load test pickup agencies.");
+    return data.map((desk) => ({ id: desk.desk_id, name: desk.name, address: desk.address, commune: desk.commune_name }));
   },
   async getLabel() {
     return null;

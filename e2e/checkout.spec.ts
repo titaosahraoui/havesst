@@ -55,9 +55,111 @@ test("location and delivery coverage control the options and the COD total", asy
   await expect(page.getByRole("radio", { name: /Stop-desk/ })).toBeChecked();
   await expect(page.getByLabel("Street address")).toHaveCount(0);
   await expect(page.getByText("To pay on delivery").locator("..")).toContainText(/3[\s\u00a0\u202f]100/);
+  await expect(confirm).toBeDisabled();
+  await page.getByLabel("Pickup agency").selectOption("16B");
+  await expect(confirm).toBeEnabled();
   await confirm.click();
   await expect(page).toHaveURL(/\/checkout\/success/);
+  await expect(page.getByText("Agence Sacré-Cœur [Guepex]", { exact: true })).toBeVisible();
   await expect(page.getByText("Amount to pay on delivery:")).toContainText(/3[\s\u00a0\u202f]100/);
+  await expect(page.getByText("116 Didouche Mourad, Sacré Cœur, Alger, Alger Centre")).toBeVisible();
+  const ref = new URL(page.url()).searchParams.get("ref");
+
+  // Later directory updates must not change the customer's confirmed pickup location.
+  assertLocalSupabase(env.supabaseUrl);
+  const db = createClient(env.supabaseUrl, env.secretKey, { auth: { persistSession: false } });
+  const { error: updateError } = await db.from("courier_desks").update({ address: "New street" }).eq("courier", "test").eq("desk_id", "16B");
+  if (updateError) throw updateError;
+  try {
+    await page.goto(`/track?ref=${ref}`);
+    await page.getByLabel("Phone used for the order").fill("0550000062");
+    await page.getByRole("button", { name: "Track" }).click();
+    await expect(page.getByText("116 Didouche Mourad, Sacré Cœur, Alger, Alger Centre")).toBeVisible();
+    await signIn(page, users.admin);
+    await page.goto(`/admin/orders?q=${ref}`);
+    await page.getByRole("link", { name: ref! }).click();
+    await expect(page.getByText("Agency ID: 16B")).toBeVisible();
+    await expect(page.getByText("116 Didouche Mourad, Sacré Cœur, Alger, Alger Centre")).toBeVisible();
+  } finally {
+    const { error } = await db.from("courier_desks").update({ address: "116 Didouche Mourad, Sacré Cœur, Alger" }).eq("courier", "test").eq("desk_id", "16B");
+    if (error) throw error;
+  }
+});
+
+test("pickup agency selection is destination-specific and clears when the delivery method changes", async ({ page }) => {
+  await fillCheckout(page, "0550000065");
+  const deskRadio = page.getByRole("radio", { name: /Stop-desk/ });
+  const confirm = page.getByRole("button", { name: "Confirm order" });
+  await deskRadio.check();
+  const agency = page.getByLabel("Pickup agency");
+  await expect(agency.locator("option")).toHaveCount(3); // placeholder + two active local agencies
+  await expect(agency.locator('option[value="16A"]')).toContainText("Ain Benian");
+  await expect(agency.locator('option[value="16B"]')).toContainText("outside your commune");
+  await agency.selectOption("16B");
+  await expect(page.getByText("This pickup agency is outside your selected commune.")).toBeVisible();
+  await page.getByRole("radio", { name: /Home delivery/ }).check();
+  await expect(agency).toHaveCount(0);
+  await expect(confirm).toBeEnabled();
+  await deskRadio.check();
+  await expect(agency).toHaveValue("");
+  await expect(confirm).toBeDisabled();
+  await agency.selectOption("16A");
+  await page.getByLabel("Commune").selectOption("485");
+  await expect(agency).toHaveValue("");
+  await expect(confirm).toBeDisabled();
+});
+
+test("checkout rejects missing, mismatched, unavailable and stale pickup agencies", async ({ page }) => {
+  await fillCheckout(page, "0550000066");
+  await page.getByRole("radio", { name: /Stop-desk/ }).check();
+  const agency = page.getByLabel("Pickup agency");
+  const confirm = page.getByRole("button", { name: "Confirm order" });
+  for (const attempt of [
+    { patch: null, error: /Please choose a pickup agency/ },
+    { patch: { courier: "yalidine" }, error: /Please choose a valid pickup agency/ },
+    { patch: { id: "unknown" }, error: /Please choose a valid pickup agency/ },
+    { patch: { id: "16C" }, error: /Please choose a valid pickup agency/ },
+    { patch: { id: "1A" }, error: /Please choose a valid pickup agency/ },
+    { patch: { address: "Changed address" }, error: /Please choose a valid pickup agency/ },
+  ]) {
+    await agency.selectOption("16A");
+    let manipulated = false;
+    await page.route("**/checkout", async (route) => {
+      const body = route.request().postData();
+      if (route.request().method() !== "POST" || !body?.includes('"quote"')) return route.continue();
+      const args = JSON.parse(body);
+      args[0].quote.desk = attempt.patch === null ? null : { ...args[0].quote.desk, ...attempt.patch };
+      manipulated = true;
+      await route.continue({ postData: JSON.stringify(args) });
+    });
+    await confirm.click();
+    await expect(page.getByText(attempt.error).first()).toBeVisible();
+    await expect.poll(() => manipulated).toBe(true);
+    await expect(page).toHaveURL(/\/checkout$/);
+    await page.unroute("**/checkout");
+    await expect(agency).toHaveValue("");
+    await expect(confirm).toBeDisabled();
+  }
+
+  assertLocalSupabase(env.supabaseUrl);
+  const db = createClient(env.supabaseUrl, env.secretKey, { auth: { persistSession: false } });
+  await agency.selectOption("16A");
+  const { error: disableError } = await db.from("courier_desks").update({ is_active: false }).eq("courier", "test").eq("desk_id", "16A");
+  if (disableError) throw disableError;
+  try {
+    await confirm.click();
+    await expect(page.getByText(/Please choose a valid pickup agency/).first()).toBeVisible();
+    await expect(page).toHaveURL(/\/checkout$/);
+    await expect(agency.locator('option[value="16A"]')).toHaveCount(0);
+    await expect(confirm).toBeDisabled();
+    await agency.selectOption("16B");
+    await confirm.click();
+    await expect(page).toHaveURL(/\/checkout\/success/);
+    await expect(page.getByText("Agence Sacré-Cœur [Guepex]", { exact: true })).toBeVisible();
+  } finally {
+    const { error } = await db.from("courier_desks").update({ is_active: true }).eq("courier", "test").eq("desk_id", "16A");
+    if (error) throw error;
+  }
 });
 
 test("a changed merchant fee requires the customer to review the new quote", async ({ page }) => {

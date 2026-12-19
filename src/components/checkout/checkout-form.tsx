@@ -32,6 +32,7 @@ export function CheckoutForm() {
   const [communes, setCommunes] = useState<Commune[]>([]);
   const [loadingCommunes, setLoadingCommunes] = useState(false);
   const [preferredCourier, setPreferredCourier] = useState<CourierId | null>(null);
+  const [deskId, setDeskId] = useState("");
   const [quoteVersion, setQuoteVersion] = useState(0);
   const [offerResult, setOfferResult] = useState<{ key: string; offers: DeliveryOffer[]; error?: string } | null>(null);
 
@@ -49,6 +50,7 @@ export function CheckoutForm() {
   const offers = currentOffers?.offers ?? [];
   const rate = offers.find((offer) => offer.courier === preferredCourier) ?? offers[0];
   const shippingCents = rate ? (delivery === "home" ? rate.home : rate.desk) : null;
+  const selectedDesk = delivery === "desk" ? rate?.desks.find((desk) => desk.id === deskId) : undefined;
 
   // Load the chosen wilaya's communes (static JSON in /public/geo).
   useEffect(() => {
@@ -91,23 +93,32 @@ export function CheckoutForm() {
   }, [rate, delivery, setValue]);
 
   const onSubmit = form.handleSubmit((customer) => {
-    if (!rate || shippingCents == null) return;
+    if (!rate || shippingCents == null || (delivery === "desk" && !selectedDesk)) return;
     startTransition(async () => {
       const result = await placeOrder({
         customer,
         items: items.map((l) => ({ variant_id: l.variantId, quantity: l.quantity })),
-        quote: { courier: rate.courier, shippingCents, totalCents: subtotalCents + shippingCents },
+        quote: { courier: rate.courier, shippingCents, totalCents: subtotalCents + shippingCents, desk: selectedDesk ?? null },
       });
       if (!result.ok) {
         for (const [field, messages] of Object.entries(result.fieldErrors ?? {})) {
           setError(field as keyof FormIn, { message: messages[0] });
         }
         toast.error(result.error);
-        if (result.refreshOffers) setQuoteVersion((version) => version + 1);
+        if (result.refreshOffers) {
+          setDeskId("");
+          setQuoteVersion((version) => version + 1);
+        }
         return;
       }
       cart.clear();
-      router.push(`/checkout/success?ref=${encodeURIComponent(result.reference)}&total=${result.totalCents}&courier=${result.courier}`);
+      const params = new URLSearchParams({ ref: result.reference, total: String(result.totalCents), courier: result.courier });
+      if (result.desk) {
+        params.set("desk", result.desk.name);
+        params.set("deskAddress", result.desk.address);
+        params.set("deskCommune", result.desk.communeName);
+      }
+      router.push(`/checkout/success?${params}`);
     });
   });
 
@@ -160,6 +171,7 @@ export function CheckoutForm() {
                 {...register("wilaya_code", {
                   setValueAs: (v) => (v === "" ? undefined : Number(v)),
                   onChange: () => {
+                    setDeskId("");
                     setCommunes([]);
                     setLoadingCommunes(true);
                     setQuoteVersion((version) => version + 1);
@@ -184,7 +196,10 @@ export function CheckoutForm() {
                 defaultValue=""
                 {...register("commune_id", {
                   setValueAs: (v) => (v === "" || v == null ? undefined : Number(v)),
-                  onChange: () => setQuoteVersion((version) => version + 1),
+                  onChange: () => {
+                    setDeskId("");
+                    setQuoteVersion((version) => version + 1);
+                  },
                 })}
               >
                 <option value="">{loadingCommunes ? "Loading…" : wilayaCode ? "Choose your commune" : "Choose a wilaya first"}</option>
@@ -213,7 +228,7 @@ export function CheckoutForm() {
                       "flex cursor-pointer items-center gap-3 rounded-2xl border bg-white p-4",
                       rate?.courier === offer.courier ? "border-hv-green ring-1 ring-hv-green" : "hover:border-hv-green/50",
                     )}>
-                      <input type="radio" name="courier" value={offer.courier} checked={rate?.courier === offer.courier} onChange={() => setPreferredCourier(offer.courier)} className="accent-[var(--hv-green)]" />
+                      <input type="radio" name="courier" value={offer.courier} checked={rate?.courier === offer.courier} onChange={() => { setDeskId(""); setPreferredCourier(offer.courier); }} className="accent-[var(--hv-green)]" />
                       <span className="font-semibold">{offer.label}</span>
                     </label>
                   ))}
@@ -238,7 +253,7 @@ export function CheckoutForm() {
                   )}
                 >
                   <span className="flex gap-3">
-                    <input type="radio" value={opt.value} disabled={unavailable} className="mt-1 accent-[var(--hv-green)]" {...register("delivery_type")} />
+                    <input type="radio" value={opt.value} disabled={unavailable} className="mt-1 accent-[var(--hv-green)]" {...register("delivery_type", { onChange: () => setDeskId("") })} />
                     <span>
                       <span className="block font-semibold">{opt.title}</span>
                       <span className="block text-sm text-muted-foreground">{opt.hint}</span>
@@ -263,6 +278,23 @@ export function CheckoutForm() {
                 <Label htmlFor="address_line2">Building, floor, landmark <span className="text-muted-foreground">(optional)</span></Label>
                 <Input id="address_line2" {...register("address_line2")} />
               </div>
+            </div>
+          ) : rate?.desk != null ? (
+            <div className="space-y-2">
+              <Label htmlFor="pickup-agency">Pickup agency</Label>
+              <select id="pickup-agency" className={selectClass} value={selectedDesk?.id ?? ""} onChange={(e) => setDeskId(e.target.value)} required>
+                <option value="">Choose your pickup agency</option>
+                {rate.desks.map((desk) => (
+                  <option key={desk.id} value={desk.id}>{desk.name} · {desk.communeName} · {desk.address}{desk.communeId !== communeId ? " (outside your commune)" : ""}</option>
+                ))}
+              </select>
+              {selectedDesk ? (
+                <div className="space-y-1 rounded-lg border p-3 text-sm">
+                  <p className="font-semibold">{selectedDesk.name}</p>
+                  <p>{selectedDesk.address}, {selectedDesk.communeName}</p>
+                  {selectedDesk.communeId !== communeId ? <p className="font-medium text-amber-800">This pickup agency is outside your selected commune.</p> : null}
+                </div>
+              ) : <p className="text-sm text-muted-foreground">Choose the agency where you will collect your order.</p>}
             </div>
           ) : null}
 
@@ -291,7 +323,7 @@ export function CheckoutForm() {
           <span>To pay on delivery</span>
           <span>{shippingCents != null ? formatMoney(subtotalCents + shippingCents) : "—"}</span>
         </div>
-        <Button type="submit" disabled={pending || shippingCents == null} className="h-12 w-full rounded-full">
+        <Button type="submit" disabled={pending || shippingCents == null || (delivery === "desk" && !selectedDesk)} className="h-12 w-full rounded-full">
           {pending ? "Placing order…" : "Confirm order"}
         </Button>
         <p className="text-center text-xs text-muted-foreground">We&apos;ll call you to confirm before shipping. Pay cash when it arrives.</p>

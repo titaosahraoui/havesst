@@ -27,11 +27,15 @@ export async function sendOrderNotification(orderId: string, attempt = "initial"
   const money = (c: number) => formatMoney(c, order.currency);
   const delivery =
     order.delivery_type === "home" ? "Home delivery" : "Stop-desk pickup (courier office)";
-  const address = [
+  const address = (order.requested_desk ? [
+    order.requested_desk.name,
+    order.requested_desk.address,
+    `${order.requested_desk.communeName}, ${order.wilaya_name}`,
+  ] : [
     order.address_line1,
     order.address_line2,
     `${order.commune_name}, ${String(order.wilaya_code).padStart(2, "0")} ${order.wilaya_name}`,
-  ]
+  ])
     .filter(Boolean)
     .join("\n");
 

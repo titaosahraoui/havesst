@@ -34,7 +34,9 @@ export async function sendCustomerEmail(orderId: string, kind: CustomerEmailKind
 
     const money = (c: number) => formatMoney(c, order.currency);
     const items = (order as typeof order & { order_items: { product_name: string; variant_label: string | null; quantity: number; line_total_cents: number }[] }).order_items;
-    const address = [order.address_line1, order.address_line2, `${order.commune_name}, ${String(order.wilaya_code).padStart(2, "0")} ${order.wilaya_name}`]
+    const address = (order.requested_desk
+      ? [order.requested_desk.name, order.requested_desk.address, `${order.requested_desk.communeName}, ${order.wilaya_name}`]
+      : [order.address_line1, order.address_line2, `${order.commune_name}, ${String(order.wilaya_code).padStart(2, "0")} ${order.wilaya_name}`])
       .filter(Boolean)
       .join("\n");
 
