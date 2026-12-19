@@ -44,4 +44,4 @@ After owner access is available, issue #15 can first validate read-only endpoint
 | Agreed test procedure | Pending owner decision |
 | Server configuration | Pending authorized credentials and origin |
 
-Update the record with the date, confirmed capabilities, agreed testing approach and outcome. Keep credentials and private business details in the owner's protected records. Issue #14 remains open pending the owner steps and issue #15 depends on that access for real provider validation.
+Update the record with the date, confirmed capabilities, agreed testing approach and outcome. Keep credentials and private business details in the owner's protected records. Issue #14 covers the owner-requested onboarding preparation. Issue #15 depends on the pending merchant access, confirmed commune and agreed testing procedure for real provider validation.
