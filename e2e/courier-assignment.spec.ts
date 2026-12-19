@@ -22,7 +22,7 @@ test("staff can assign a cheaper connected carrier without changing the agreed C
     await expect(page.getByText(/Estimated provider cost.*200/)).toBeVisible();
     await page.getByRole("button", { name: "Save assignment" }).click();
     await expect(page.getByText("Assigned courier: Test courier")).toBeVisible();
-    await expect(page.getByText("To collect (COD)").locator("..")).toHaveText(total);
+    await expect.poll(() => page.getByText("To collect (COD)").locator("..").innerText()).toBe(total);
     await expect(page.getByText("E2E test address, do not ship")).toBeVisible();
     await expect(page.getByText(/Yalidine → Test courier/)).toBeVisible();
     await expect(page.getByText(users.staff)).toBeVisible();
@@ -76,7 +76,7 @@ test("a replacement pickup agency requires eligibility and recorded customer agr
   await expect(page.getByText(/Assigned pickup agency: Agence Sacré-Cœur/)).toBeVisible();
   await expect(page.getByText("Agency ID: 16A")).toBeVisible();
   await expect(page.getByText("Customer agreement: Customer confirmed agency 16B by phone")).toBeVisible();
-  await expect(page.getByText("To collect (COD)").locator("..")).toHaveText(total);
+  await expect.poll(() => page.getByText("To collect (COD)").locator("..").innerText()).toBe(total);
   await page.getByRole("button", { name: /mark confirmed/i }).click();
   await page.getByRole("button", { name: "Send to Test courier" }).click();
   await expect(page.getByText(`TEST-${ref}`, { exact: true })).toBeVisible();
